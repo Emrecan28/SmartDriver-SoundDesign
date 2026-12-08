@@ -6,8 +6,8 @@ The vehicle part of our game Smart Driver (one puzzle level + the classic drivin
 
 | Name | Student No | GitHub | Role |
 |------|------------|--------|------|
-| Emrecan Garip | 230404025 | GITHUB_USERNAME | Unity integration, audio mixer & scripting |
-| Karahan Yüce | STUDENT_NO | GITHUB_USERNAME | Sound design & recording |
+| Emrecan Garip | 230404025 | Emrecan28 | Unity integration, audio mixer & scripting |
+| Karahan Yüce | – | karahanyuce34581903 | Sound design & recording |
 
 ## 1. Concept
 Smart Driver is a car game made in Unity. For this project we use only its vehicle part: one traffic-jam puzzle level, where the player slides cars out of a crowded parking area to free the exit, and the classic driving mode, where the player drives on a highway, avoids traffic and collects coins. The goal is to clear the puzzle level and to drive as far as possible without crashing. All of the audio (engine, tyres, horns, crashes, ambience, UI and music) is designed by our team.
