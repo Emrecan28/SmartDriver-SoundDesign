@@ -1,0 +1,166 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/Menuscenes.unity
+    guid: 8c9cfa26abfee488c85f1582747f6a02
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene.unity
+    guid: 5a4ff915a581aa248ba18f974dd50994
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level2.unity
+    guid: 23a0f1f9dd66dc84d8e3a285993585c7
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level3.unity
+    guid: 2ae3f89958b20d54a851c3aac06194ce
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level4.unity
+    guid: 3ef3834b8c48442c9bc0ef0cf81ca591
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level5.unity
+    guid: dbdf824972ce43d5be2d41f24e071e7b
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level6.unity
+    guid: 4f14db32cf4a43089fa2a927b6758c13
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level7.unity
+    guid: de38f65d7f9e46099173cc2bce27c1d4
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level8.unity
+    guid: 729ffcdbb3914f91aa1f215b58e03b1a
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level9.unity
+    guid: fe17bb42213846629c8645a7fff3a73b
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level10.unity
+    guid: e36fe39368f0423290bce05a68a740c4
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level11.unity
+    guid: 69ee4e5f66bb4c74b985b6c3f7248f9c
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level12.unity
+    guid: f3695709be2547ffbbeaac6fd56a4779
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level13.unity
+    guid: 85cd326827e24195bce40b8ce0406f2d
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level14.unity
+    guid: 444ff1afb1c04856838ca3278fafad0e
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level15.unity
+    guid: 71428f37e37d4c729684b8ff101d3a27
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level16.unity
+    guid: b1ed8f61b14047b5a6dc060b1f3e04e1
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level17.unity
+    guid: d882c69c56e84bc791245b6eed6bad61
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level18.unity
+    guid: 7d55914c4a764eea9f354dffd7956a01
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level19.unity
+    guid: d5363b6842724f15a8c84bf105c86008
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level20.unity
+    guid: f4f79ce4dbec41c88e1acfb4d8578695
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level21.unity
+    guid: 021b4a322ef842098e9672086d6b71b6
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level22.unity
+    guid: 112b20c598dc430d9b817955ae622746
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level23.unity
+    guid: 3595e8b489734a1ca4d2b9c7185aad84
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level24.unity
+    guid: ec576a23b9c44ef689f43764d0fc2bb4
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level25.unity
+    guid: 5c2a7f61dcd243c485bf09be7e563a28
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level26.unity
+    guid: af37b4db00d84f7f89319bdb682bf700
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level27.unity
+    guid: 469069fe17a446b69395390d66dd659d
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level28.unity
+    guid: 9ae9b5f61d8a4e609b4e3b2a7500c5e6
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level29.unity
+    guid: 22f940206bc54754951da656641ce08f
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level30.unity
+    guid: b182399aa7624a308f209a982f16ac75
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level31.unity
+    guid: 4b53801d358e46748310834f53db8c2e
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level32.unity
+    guid: bc04d0a6ce714cae9155c0d787c8cb48
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level33.unity
+    guid: c0699f288df840c6a43864f9e8509ffb
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level34.unity
+    guid: 7593fa76c6094fec89fc771382f7293e
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level35.unity
+    guid: a77718bbb95a4123be54497db8f348fc
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level36.unity
+    guid: 30580ffdb5ee4a519b16c94fd5631863
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level37.unity
+    guid: 93d7ace916a2433a89ff1f88e18da315
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level38.unity
+    guid: 55adb2a265bf4e8a8208763952ebc016
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level39.unity
+    guid: 7e089a203eb44a6387b56f728cdebae5
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level40.unity
+    guid: efa51b18ae3d46a6bf812691b1133c44
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level41.unity
+    guid: 1dabf14c7f55461889ea69f8fefb3af8
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level42.unity
+    guid: 85898e177dda45dfafeaa6cd531059a5
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level43.unity
+    guid: a3ddd5f1429e43bb98fa91fd687058f4
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level44.unity
+    guid: 30a321c51c384a3fb122c11f5f344402
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level45.unity
+    guid: 751ec4883e824071977117e93da42754
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level46.unity
+    guid: 2d831cf335724a48a157169118ebae54
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level47.unity
+    guid: 5acc438bde044b61b5a4a072ccc080e9
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level48.unity
+    guid: c020c21aab87460199bc84f7ad4d9301
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level49.unity
+    guid: 3f1b8d411008481eb7492a02d91b3476
+  - enabled: 1
+    path: Assets/Scenes/Gameplayscene_Level50.unity
+    guid: da59f72693c4411c93bb2e0482672bad
+  - enabled: 1
+    path: Assets/Scenes/LevelScenes.unity
+    guid: a5299c2e22069dc40bb0b4bbc36fd1ac
+  m_configObjects:
+    com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
+  m_UseUCBPForAssetBundles: 0

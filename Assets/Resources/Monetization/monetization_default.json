@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "adsEnabled": true,
+  "rewardedEnabled": true,
+  "interstitialEnabled": true,
+  "bannerEnabled": false,
+  "useMockAdsInDevelopmentBuild": true,
+  "editorShowConsent": false,
+  "editorInterstitials": false,
+  "childDirected": false,
+  "askConsentOnFirstLaunch": true,
+  "askAgeOnFirstLaunch": false,
+  "privacyPolicyUrl": "",
+  "privacyContactEmail": "",
+  "childInterstitialMinIntervalSec": 300,
+  "childInterstitialMaxPerSession": 2,
+  "remoteConfigUrl": "",
+  "interstitialMinIntervalSec": 150,
+  "interstitialAfterRewardedSec": 120,
+  "firstInterstitialAfterSessionSec": 180,
+  "interstitialMaxPerSession": 4,
+  "interstitialMaxPerDay": 14,
+  "interstitialEveryNthBreak": 2,
+  "graceCompletedLevels": 6,
+  "graceSessions": 1,
+  "noInterstitialAfterConsecutiveFails": 2,
+  "rewardedMaxPerDay": 25,
+  "doubleCoinsMaxPerDay": 12,
+  "doubleCoinsMinReward": 10,
+  "doubleCoinsMaxBonus": 400,
+  "reviveMaxPerRun": 1,
+  "reviveMinRunSec": 20,
+  "freeCoinsAmount": 120,
+  "freeCoinsMaxPerDay": 5,
+  "freeCoinsCooldownMin": 15,
+  "offerDeclineCooldownMin": 8,
+  "bannerMenusOnly": true,
+  "priorEcpmRewardedUsd": 8,
+  "priorEcpmInterstitialUsd": 5,
+  "priorEcpmBannerUsd": 0.3,
+  "priorWeightImpressions": 30,
+  "expectedFutureValueUsd": 0.25,
+  "expectedRemainingDays": 20,
+  "baseChurnLiftPerInterstitial": 0.004,
+  "uxCostPerInterstitialUsd": 0.0015,
+  "decisionThresholdUsd": 0,
+  "experiments": [
+    {
+      "id": "ad_pressure_v1",
+      "active": true,
+      "arms": [
+        {
+          "name": "light_control",
+          "weight": 50,
+          "intervalMultiplier": 1.8,
+          "capMultiplier": 0.5,
+          "extraNthBreak": 1,
+          "interstitialEnabled": true,
+          "rewardedDoubleCoins": true
+        },
+        {
+          "name": "baseline",
+          "weight": 50,
+          "intervalMultiplier": 1.0,
+          "capMultiplier": 1.0,
+          "extraNthBreak": 0,
+          "interstitialEnabled": true,
+          "rewardedDoubleCoins": true
+        }
+      ]
+    }
+  ]
+}

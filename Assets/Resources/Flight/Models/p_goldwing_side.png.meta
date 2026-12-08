@@ -1,0 +1,494 @@
+fileFormatVersion: 2
+guid: bb5ff7399fe259646bbb4912ee618b6c
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -7191024317892862301
+    second: p_goldwing_side_0
+  - first:
+      213: -9000956531619529570
+    second: p_goldwing_side_1
+  - first:
+      213: 7272971215696621244
+    second: p_goldwing_side_2
+  - first:
+      213: -1206022427217366594
+    second: p_goldwing_side_3
+  - first:
+      213: 1896473446393377803
+    second: p_goldwing_side_4
+  - first:
+      213: -8564769149987553653
+    second: p_goldwing_side_5
+  - first:
+      213: 2508121761680770279
+    second: p_goldwing_side_6
+  - first:
+      213: 1847089545282997087
+    second: p_goldwing_side_7
+  - first:
+      213: -2538166314380402168
+    second: p_goldwing_side_8
+  - first:
+      213: -6367347585519379830
+    second: p_goldwing_side_9
+  - first:
+      213: -3660197476683027636
+    second: p_goldwing_side_10
+  - first:
+      213: 2157768498046265055
+    second: p_goldwing_side_11
+  - first:
+      213: 7201703441143939431
+    second: p_goldwing_side_12
+  - first:
+      213: 2601154855454480854
+    second: p_goldwing_side_13
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: p_goldwing_side_0
+      rect:
+        serializedVersion: 2
+        x: 1285
+        y: 482
+        width: 20
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3aedcc88b79543c90800000000000000
+      internalID: -7191024317892862301
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_1
+      rect:
+        serializedVersion: 2
+        x: 1315
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e9cf51e39bd261380800000000000000
+      internalID: -9000956531619529570
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_2
+      rect:
+        serializedVersion: 2
+        x: 1345
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: cbeec3d69c8cee460800000000000000
+      internalID: 7272971215696621244
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_3
+      rect:
+        serializedVersion: 2
+        x: 1375
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eb1fd820ef8534fe0800000000000000
+      internalID: -1206022427217366594
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_4
+      rect:
+        serializedVersion: 2
+        x: 1405
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b04fc323d80a15a10800000000000000
+      internalID: 1896473446393377803
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_5
+      rect:
+        serializedVersion: 2
+        x: 1435
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b8e74cf06d3d32980800000000000000
+      internalID: -8564769149987553653
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_6
+      rect:
+        serializedVersion: 2
+        x: 1465
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7e4c8622473aec220800000000000000
+      internalID: 2508121761680770279
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_7
+      rect:
+        serializedVersion: 2
+        x: 1496
+        y: 482
+        width: 20
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f5b4ee6b72e22a910800000000000000
+      internalID: 1847089545282997087
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_8
+      rect:
+        serializedVersion: 2
+        x: 1526
+        y: 482
+        width: 20
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8026e725f2f96ccd0800000000000000
+      internalID: -2538166314380402168
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_9
+      rect:
+        serializedVersion: 2
+        x: 1556
+        y: 482
+        width: 20
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a8a1dab4b13a2a7a0800000000000000
+      internalID: -6367347585519379830
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_10
+      rect:
+        serializedVersion: 2
+        x: 1586
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c4be68a99cd543dc0800000000000000
+      internalID: -3660197476683027636
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_11
+      rect:
+        serializedVersion: 2
+        x: 1616
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fd66391440fe1fd10800000000000000
+      internalID: 2157768498046265055
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_12
+      rect:
+        serializedVersion: 2
+        x: 1646
+        y: 482
+        width: 21
+        height: 25
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 761c71b9f1791f360800000000000000
+      internalID: 7201703441143939431
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: p_goldwing_side_13
+      rect:
+        serializedVersion: 2
+        x: 119
+        y: 195
+        width: 1774
+        height: 263
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6d9952d3f88291420800000000000000
+      internalID: 2601154855454480854
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      p_goldwing_side_0: -7191024317892862301
+      p_goldwing_side_1: -9000956531619529570
+      p_goldwing_side_10: -3660197476683027636
+      p_goldwing_side_11: 2157768498046265055
+      p_goldwing_side_12: 7201703441143939431
+      p_goldwing_side_13: 2601154855454480854
+      p_goldwing_side_2: 7272971215696621244
+      p_goldwing_side_3: -1206022427217366594
+      p_goldwing_side_4: 1896473446393377803
+      p_goldwing_side_5: -8564769149987553653
+      p_goldwing_side_6: 2508121761680770279
+      p_goldwing_side_7: 1847089545282997087
+      p_goldwing_side_8: -2538166314380402168
+      p_goldwing_side_9: -6367347585519379830
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
