@@ -38,24 +38,25 @@ Driving mode: start engine → accelerate → change lanes around traffic → co
 
 | # | Sound | Category | Trigger | 2D/3D | Mixer Group | Variation | Source | Licence | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | Engine start | SFX | Game state (run start) | 3D | SFX | – | Own recording – Karahan Yüce | Own | Planned |
-| 2 | Engine loop (low/mid/high) | SFX | Speed (continuous) | 3D | SFX | Pitch & crossfade by speed | TBD | TBD | Planned |
-| 3 | Tyre screech | Foley | Lane change / hard brake | 3D | SFX | Random pitch | TBD | TBD | Planned |
-| 4 | Brake | Foley | Key press / brake button | 3D | SFX | Random clip | TBD | TBD | Planned |
+| 1 | Engine start | SFX | Game state (run start) | 3D | SFX | – | Own recording – Karahan Yüce | Own | Recorded |
+| 2 | Engine loop (low/mid/high) | SFX | Speed (continuous) | 3D | SFX | Pitch & crossfade by speed | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
+| 3 | Tyre screech | Foley | Lane change / hard brake | 3D | SFX | Random pitch | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
+| 4 | Brake | Foley | Key press / brake button | 3D | SFX | Random clip | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
 | 5 | Horn | SFX | Key press / horn button | 3D | SFX | Random clip | Own recording – Emrecan Garip | Own | Planned |
-| 6 | Crash (light / heavy) | SFX | Collision | 3D | SFX | Clip & volume by impact | TBD | TBD | Planned |
-| 7 | Passing traffic car | SFX | Distance | 3D | SFX | Doppler, random pitch | TBD | TBD | Planned |
-| 8 | Coin pickup | SFX | Collision (trigger) | 2D | SFX | Random pitch | TBD | TBD | Planned |
-| 9 | Puzzle car slide | Foley | Drag a car | 3D | SFX | Random clip | Own recording – Karahan Yüce | Own | Planned |
+| 6 | Crash (light / heavy) | SFX | Collision | 3D | SFX | Clip & volume by impact | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
+| 7 | Passing traffic car | SFX | Distance | 3D | SFX | Doppler, random pitch | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
+| 8 | Coin pickup | SFX | Collision (trigger) | 2D | SFX | Random pitch | Own recording – Karahan Yüce | Own | Recorded |
+| 9 | Puzzle car slide | Foley | Drag a car | 3D | SFX | Random clip | Own recording – Karahan Yüce | Own | Recorded |
 | 10 | Puzzle car bump | Foley | Collision with blocked car | 3D | SFX | Random pitch | Own recording – Emrecan Garip | Own | Planned |
-| 11 | Highway / city ambience | Ambience | Game state (loop) | 2D | Ambience | – | TBD | TBD | Planned |
-| 12 | Parking area ambience | Ambience | Entering the puzzle level | 2D | Ambience | – | TBD | TBD | Planned |
-| 13 | Countdown beeps | UI | Game state | 2D | UI | – | TBD | TBD | Planned |
-| 14 | UI click / hover | UI | UI click | 2D | UI | Random pitch | TBD | TBD | Planned |
-| 15 | Level win / game over jingle | UI | Game state | 2D | UI | – | TBD | TBD | Planned |
-| 16 | Background music | Music | Game state (loop) | 2D | Music | – | TBD | TBD | Planned |
+| 11 | Highway / city ambience | Ambience | Game state (loop) | 2D | Ambience | – | Own recording – Karahan Yüce | Own | Recorded |
+| 12 | Parking area ambience | Ambience | Entering the puzzle level | 2D | Ambience | – | Own recording – Karahan Yüce | Own | Recorded |
+| 13 | Countdown beeps | UI | Game state | 2D | UI | – | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
+| 14 | UI click / hover | UI | UI click | 2D | UI | Random pitch | Own recording – Karahan Yüce | Own | Recorded |
+| 15 | Level win / game over jingle | UI | Game state | 2D | UI | – | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
+| 16 | Background music | Music | Game state (loop) | 2D | Music | – | Created with AI (Karahan Yüce) – script: Tools/generate_sounds.py | Own | Created |
 
-**Own recordings:** 2-person team, minimum 3. Planned: 4 (#1, #5, #9, #10).
+**Own recordings:** 2-person team, minimum 3. Planned: 8 (#1, #5, #8, #9, #10, #11, #12, #14) – Karahan: #1, #8, #9, #11, #12, #14 (recorded); Emrecan: #5, #10 (planned).
+**Created with AI (Karahan Yüce):** 8 sounds (#2, #3, #4, #6, #7, #13, #15, #16), made with `Tools/generate_sounds.py`.
 
 ## Gameplay Video
 Link: TBD (final)
