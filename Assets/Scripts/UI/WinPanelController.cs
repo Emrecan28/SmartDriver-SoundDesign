@@ -72,7 +72,7 @@ public sealed class WinPanelController : MonoBehaviour
 
     private void Build(int level, int gained, float elapsed, bool newBest, int streak, int moves)
     {
-        bool hasNext = Application.CanStreamedLevelBeLoaded(GameplaySceneResolver.ResolveGameplaySceneName(level + 1, gameplaySceneName));
+        bool hasNext = level < GameSettings.TotalLevels && Application.CanStreamedLevelBeLoaded(GameplaySceneResolver.ResolveGameplaySceneName(level + 1, gameplaySceneName));
 
         _panel = KitPanel.Create("WinPanel", SortingOrder, null, false, false);
         _panel.Closed = () => _panel = null;

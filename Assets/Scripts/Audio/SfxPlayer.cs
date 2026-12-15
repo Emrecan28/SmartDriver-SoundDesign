@@ -36,6 +36,7 @@ public sealed class SfxPlayer : MonoBehaviour
             s.loop = false;
             s.spatialBlend = 0f;
             s.ignoreListenerPause = true;
+            SoundBank.Route(s, SoundBank.SFX);
             _sources[i] = s;
         }
     }

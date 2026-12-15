@@ -131,8 +131,9 @@ public sealed class WorldSwitcher : MonoBehaviour
     private void Apply(GameWorld w, bool animate)
     {
         // oklar: solda gemi (ya da arabaya donus), sagda ucak (ya da arabaya donus)
-        bool showLeft = w != GameWorld.Ship;
-        bool showRight = w != GameWorld.Plane;
+        // game-audio final build: car world only (no ship / plane worlds)
+        bool showLeft = false;
+        bool showRight = false;
         if (leftArrow != null) leftArrow.gameObject.SetActive(showLeft);
         if (rightArrow != null) rightArrow.gameObject.SetActive(showRight);
         // ok gorseli: icinde gidilecek dunyanin ikonu

@@ -17,6 +17,10 @@ public sealed class DriverAudio : MonoBehaviour
     private AudioSource[] _oneShots;
     private int _nextShot;
 
+    // game-audio final: our sound layers (Resources/SoundDesign)
+    private AudioSource _engLow, _engMid, _engHigh, _amb;
+    private AudioClip _crashLight, _engineStart;
+
     private AudioClip _crash, _coin, _whoosh, _beep, _go, _blowoff, _brake;
 
     private float _speed01, _throttle, _brakeAmt;
@@ -32,16 +36,25 @@ public sealed class DriverAudio : MonoBehaviour
         _synth = EngineSynth.Create(transform, car != null ? car.Id : null);
         _wind = Loop("wind");
         _screech = Loop("tire_screech");
+        AudioClip scr = SoundBank.Get("foley_tyre_screech_01");
+        if (scr != null) _screech = NewSource(scr, true);
+        _engLow = Layer("sfx_engine_loop_low_01");
+        _engMid = Layer("sfx_engine_loop_mid_01");
+        _engHigh = Layer("sfx_engine_loop_high_01");
+        AudioClip amb = SoundBank.Get("amb_highway_loop_01");
+        if (amb != null) { _amb = NewSource(amb, true); _amb.spatialBlend = 0f; SoundBank.Route(_amb, SoundBank.Ambience); }
         if (_rubGen == null) _rubGen = MakeBrakeRub();
         _rub = NewSource(_rubGen, true);
         if (_crashGen == null) _crashGen = MakeCrash();
-        _crash = Clip("crash");
-        _coin = Clip("coin");
-        _whoosh = Clip("whoosh");
-        _beep = Clip("beep");
-        _go = Clip("beep_go");
+        _crash = SoundBank.Or("sfx_car_crash_heavy_01", Clip("crash"));
+        _crashLight = SoundBank.Get("sfx_car_crash_light_01");
+        _engineStart = SoundBank.Get("sfx_engine_start_01");
+        _coin = SoundBank.Or("sfx_coin_pickup_01", Clip("coin"));
+        _whoosh = SoundBank.Or("sfx_traffic_car_pass_01", Clip("whoosh"));
+        _beep = SoundBank.Or("ui_countdown_beep_01", Clip("beep"));
+        _go = SoundBank.Or("ui_countdown_go_01", Clip("beep_go"));
         _blowoff = Clip("blowoff");
-        _brake = Clip("brake");
+        _brake = SoundBank.Or("foley_brake_squeal_01", Clip("brake"));
 
         _oneShots = new AudioSource[5];
         for (int i = 0; i < _oneShots.Length; i++) _oneShots[i] = NewSource(null, false);
@@ -50,6 +63,19 @@ public sealed class DriverAudio : MonoBehaviour
     private void Start()
     {
         if (GameSettings.Sound) BeginLoops();
+        Shot(_engineStart, 0.9f, 1f);   // engine start (own recording)
+    }
+
+    /// <summary>Engine layer loop: 3D, routed to SFX, faded by speed in Update.</summary>
+    private AudioSource Layer(string name)
+    {
+        AudioClip c = SoundBank.Get(name);
+        if (c == null) return null;
+        AudioSource s = NewSource(c, true);
+        s.spatialBlend = 1f;
+        s.minDistance = 40f;
+        s.maxDistance = 400f;
+        return s;
     }
 
     private static AudioClip Clip(string name) => Resources.Load<AudioClip>(Folder + name);
@@ -68,6 +94,7 @@ public sealed class DriverAudio : MonoBehaviour
         s.clip = clip;
         s.spatialBlend = 0f;
         s.volume = 0f;
+        SoundBank.Route(s, SoundBank.SFX);
         return s;
     }
 
@@ -76,6 +103,10 @@ public sealed class DriverAudio : MonoBehaviour
         Begin(_wind, 0f);
         Begin(_screech, 0f);
         Begin(_rub, 0f);
+        Begin(_engLow, 0f);
+        Begin(_engMid, 0f);
+        Begin(_engHigh, 0f);
+        Begin(_amb, 0f);
     }
 
     private static void Begin(AudioSource s, float vol)
@@ -129,8 +160,10 @@ public sealed class DriverAudio : MonoBehaviour
     {
         _engVol = 0f;
         // uretilen carpisma: darbe + ezilen sac + kirilan cam + suruklenen parcalar (eski kayit hafifce altta)
-        Shot(_crashGen, 1f, Random.Range(0.96f, 1.04f));
-        Shot(_crash, 0.3f, Random.Range(0.9f, 1f));
+        // layered crash: heavy hit + light debris (random pitch) + generated metal/glass underneath
+        Shot(_crash, 1f, Random.Range(0.92f, 1.06f));
+        Shot(_crashLight, 0.6f, Random.Range(0.85f, 1.15f));
+        Shot(_crashGen, 0.35f, Random.Range(0.96f, 1.04f));
     }
 
     /// <summary>Odullu "devam" sonrasi: carpismada kisilan muzigi geri ac.</summary>
@@ -165,10 +198,23 @@ public sealed class DriverAudio : MonoBehaviour
         if (_synth != null)
         {
             float vol = sound ? 0.42f * _engVol : 0f;
+            if (_engLow != null) vol *= 0.25f;   // our engine layers lead, the synth stays underneath
             // azami hizin ustunde devir son viteste yavasca yukselir ama sinira dayanmaz
             float sEng = _speed01 <= 1f ? _speed01 : 1f + 0.25f * (1f - Mathf.Exp(-(_speed01 - 1f) * 2f));
             _synth.Drive(dt, sEng, _throttle, _running, _brakeAmt > 0.2f, vol);
         }
+
+        // our engine: low / mid / high loops crossfaded and pitched by speed (speed trigger)
+        if (_engLow != null)
+        {
+            float s = Mathf.Clamp01(_speed01);
+            float on = sound && _running ? _engVol * (0.6f + 0.4f * _throttle) : 0f;
+            float pitch = 0.85f + s * 0.45f;
+            Lerp(_engLow, on * Mathf.Clamp01(1f - s * 1.8f) * 0.7f, pitch, k);
+            Lerp(_engMid, on * Mathf.Clamp01(1f - Mathf.Abs(s - 0.5f) * 2.5f) * 0.7f, pitch, k);
+            Lerp(_engHigh, on * Mathf.Clamp01((s - 0.55f) * 2.5f) * 0.7f, pitch, k);
+        }
+        Lerp(_amb, sound && _running ? 0.35f : 0f, 1f, k);
 
         float sw = Mathf.Min(_speed01, 1.3f);
         Lerp(_wind, sound && _running ? 0.05f + sw * sw * 0.2f : 0f, 0.9f + sw * 0.3f, k);

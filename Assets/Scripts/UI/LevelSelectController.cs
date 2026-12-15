@@ -71,7 +71,7 @@ public sealed class LevelSelectController : MonoBehaviour
     {
         // ucak / gemi dunyasinda MAP artik kariyer panosunu acar; harita sahnesi yalniz araba bolumleri icin
         _world = GameWorld.Car;
-        totalLevels = Mathf.Max(totalLevels, GameSettings.TotalLevels); // uretilen bolumler dahil
+        totalLevels = GameSettings.TotalLevels; // game-audio final build: 5 levels
         BuildScrollHierarchy();
         CacheLevels();
         Refresh();

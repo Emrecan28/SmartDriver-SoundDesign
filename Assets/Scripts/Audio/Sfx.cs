@@ -22,11 +22,19 @@ public static class Sfx
         _combo = (now - _lastPopTime < 1.4f) ? Mathf.Min(_combo + 1, 7) : 0;
         _lastPopTime = now;
         float pitch = Mathf.Pow(1.0595f, _combo * 2); // her kombo bir ton
-        Play(Get("pop", MakePop), 0.55f, pitch);
+        AudioClip slide = SoundBank.Get("foley_puzzle_car_slide_01");   // own recording
+        if (slide != null) Play(slide, 0.6f, Random.Range(0.92f, 1.08f) * Mathf.Pow(1.0595f, _combo));
+        else Play(Get("pop", MakePop), 0.55f, pitch);
     }
 
     /// <summary>Araba gidemiyor: kisa, boguk "tok".</summary>
-    public static void Blocked() => Play(Get("thud", MakeThud), 0.5f, Random.Range(0.95f, 1.05f));
+    public static void Blocked()
+    {
+        // game-audio final: 3 bump variations (random clip + random pitch)
+        AudioClip bump = SoundBank.Get("foley_puzzle_car_bump_0" + Random.Range(1, 4));
+        if (bump != null) Play(bump, 0.7f, Random.Range(0.92f, 1.08f));
+        else Play(Get("thud", MakeThud), 0.5f, Random.Range(0.95f, 1.05f));
+    }
 
     /// <summary>Duvara / kaldirima dayandi: boguk, alcak "donk" (araba carpmasindan farkli).</summary>
     public static void WallHit() => Play(Get("wall", MakeWallHit), 0.75f, Random.Range(0.94f, 1.04f));

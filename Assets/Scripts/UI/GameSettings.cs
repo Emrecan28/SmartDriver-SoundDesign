@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public static class GameSettings
 {
-    public const int TotalLevels = 150; // 1-50 elle yapilan, 51-150 uretilen (GeneratedLevels)
+    public const int TotalLevels = 5; // game-audio final build: 5 puzzle levels only
 
     public const string SoundKey = "sound_enabled";
     public const string MusicKey = "music_enabled";

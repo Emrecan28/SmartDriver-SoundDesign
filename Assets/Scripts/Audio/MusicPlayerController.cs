@@ -61,7 +61,9 @@ public sealed class MusicPlayerController : MonoBehaviour
         _game.playOnAwake = false;
         _game.spatialBlend = 0f;
         _game.volume = 0f;
-        _game.clip = Resources.Load<AudioClip>(GameplayTrack);
+        _game.clip = SoundBank.Or("mus_drive_loop_01", Resources.Load<AudioClip>(GameplayTrack));
+        SoundBank.Route(_menu, SoundBank.Music);
+        SoundBank.Route(_game, SoundBank.Music);
 
         SceneManager.activeSceneChanged += HandleSceneChanged;
         _gameplay = IsGameplay(SceneManager.GetActiveScene().name);
