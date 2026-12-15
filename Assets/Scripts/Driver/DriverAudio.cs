@@ -63,7 +63,6 @@ public sealed class DriverAudio : MonoBehaviour
     private void Start()
     {
         if (GameSettings.Sound) BeginLoops();
-        Shot(_engineStart, 1f, 1f);   // engine start (own recording)
     }
 
     /// <summary>Engine layer loop: 3D, routed to SFX, faded by speed in Update.</summary>
@@ -143,7 +142,13 @@ public sealed class DriverAudio : MonoBehaviour
         if (_speed01 > 0.2f) Shot(_brake, 0.6f + 0.4f * Mathf.Min(1f, _speed01), Random.Range(0.95f, 1.05f));
     }
 
-    public void Countdown(bool go) => Shot(go ? _go : _beep, 1f, 1f);
+    public void Countdown(bool go)
+    {
+        // engine start (own recording) on the first countdown beep, so it is in sync with the race start
+        if (!go && !_engineStarted) { _engineStarted = true; Shot(_engineStart, 1f, 1f); }
+        Shot(go ? _go : _beep, 1f, 1f);
+    }
+    private bool _engineStarted;
 
     public void NearMiss() => Shot(_whoosh, 1f, Random.Range(0.9f, 1.1f));
 
@@ -214,7 +219,7 @@ public sealed class DriverAudio : MonoBehaviour
             Lerp(_engMid, on * Mathf.Clamp01(1f - Mathf.Abs(s - 0.5f) * 2.5f), pitch, k);
             Lerp(_engHigh, on * Mathf.Clamp01((s - 0.55f) * 2.5f), pitch, k);
         }
-        Lerp(_amb, sound && _running ? 0.6f : 0f, 1f, k);
+        Lerp(_amb, sound && _running ? 0.3f : 0f, 1f, k);
 
         float sw = Mathf.Min(_speed01, 1.3f);
         Lerp(_wind, sound && _running ? 0.05f + sw * sw * 0.2f : 0f, 0.9f + sw * 0.3f, k);

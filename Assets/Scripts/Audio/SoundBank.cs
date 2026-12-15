@@ -71,7 +71,7 @@ public static class SoundBank
         }
         bool puzzle = scene.StartsWith("Gameplayscene");
         bool on = puzzle && PlayerPrefs.GetInt("sound_enabled", 1) == 1 && _bed.clip != null;
-        if (on && !_bed.isPlaying) { _bed.volume = 0.75f; _bed.Play(); }
+        if (on && !_bed.isPlaying) { _bed.volume = 0.5f; _bed.Play(); }
         else if (!on && _bed.isPlaying) _bed.Stop();
     }
 }
