@@ -22,7 +22,7 @@ public sealed class MusicPlayerController : MonoBehaviour
     /// <summary>Menu / seviye secimi muzik seviyesi.</summary>
     public const float Volume = 0.25f;
     /// <summary>Oyun sirasinda muzik seviyesi (motor ve efektlerin altinda kalir).</summary>
-    public const float GameplayVolume = 0.045f;
+    public const float GameplayVolume = 0.14f;   // game-audio final: our music is audible under the SFX
     private const float FadeTime = 0.6f;
 
     // sahnede kayitli eski alanlar (sahne dosyasi bozulmasin diye duruyor; artik kullanilmiyor)
@@ -52,6 +52,8 @@ public sealed class MusicPlayerController : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         _menu = GetComponent<AudioSource>();
+        AudioClip ours = SoundBank.Get("mus_drive_loop_01");   // game-audio final: our own music in the menu too
+        if (ours != null) _menu.clip = ours;
         _menu.loop = true;
         _menu.playOnAwake = false;
         _menu.volume = 0f;

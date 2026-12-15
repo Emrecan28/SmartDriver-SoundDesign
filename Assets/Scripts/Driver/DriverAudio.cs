@@ -63,7 +63,7 @@ public sealed class DriverAudio : MonoBehaviour
     private void Start()
     {
         if (GameSettings.Sound) BeginLoops();
-        Shot(_engineStart, 0.9f, 1f);   // engine start (own recording)
+        Shot(_engineStart, 1f, 1f);   // engine start (own recording)
     }
 
     /// <summary>Engine layer loop: 3D, routed to SFX, faded by speed in Update.</summary>
@@ -73,8 +73,8 @@ public sealed class DriverAudio : MonoBehaviour
         if (c == null) return null;
         AudioSource s = NewSource(c, true);
         s.spatialBlend = 1f;
-        s.minDistance = 40f;
-        s.maxDistance = 400f;
+        s.minDistance = 60f;
+        s.maxDistance = 600f;
         return s;
     }
 
@@ -140,12 +140,12 @@ public sealed class DriverAudio : MonoBehaviour
     /// <summary>Frene basis ani: yalnizca hizliyken ve kisik (her dokunusta bagirmasin).</summary>
     public void BrakeDown()
     {
-        if (_speed01 > 0.3f) Shot(_brake, 0.16f + 0.14f * Mathf.Min(1f, _speed01), Random.Range(0.95f, 1.05f));
+        if (_speed01 > 0.2f) Shot(_brake, 0.6f + 0.4f * Mathf.Min(1f, _speed01), Random.Range(0.95f, 1.05f));
     }
 
-    public void Countdown(bool go) => Shot(go ? _go : _beep, 0.55f, 1f);
+    public void Countdown(bool go) => Shot(go ? _go : _beep, 1f, 1f);
 
-    public void NearMiss() => Shot(_whoosh, 0.6f, Random.Range(0.9f, 1.1f));
+    public void NearMiss() => Shot(_whoosh, 1f, Random.Range(0.9f, 1.1f));
 
     /// <summary>Arka arkaya toplanan coinlerde ses her seferinde biraz incelir.</summary>
     public void Coin()
@@ -153,7 +153,7 @@ public sealed class DriverAudio : MonoBehaviour
         float now = Time.unscaledTime;
         _coinStreak = now - _coinStreakT < 0.9f ? Mathf.Min(_coinStreak + 1, 8) : 0;
         _coinStreakT = now;
-        Shot(_coin, 0.42f, Mathf.Pow(1.0595f, _coinStreak));
+        Shot(_coin, 0.85f, Mathf.Pow(1.0595f, _coinStreak));
     }
 
     public void Crash()
@@ -162,8 +162,8 @@ public sealed class DriverAudio : MonoBehaviour
         // uretilen carpisma: darbe + ezilen sac + kirilan cam + suruklenen parcalar (eski kayit hafifce altta)
         // layered crash: heavy hit + light debris (random pitch) + generated metal/glass underneath
         Shot(_crash, 1f, Random.Range(0.92f, 1.06f));
-        Shot(_crashLight, 0.6f, Random.Range(0.85f, 1.15f));
-        Shot(_crashGen, 0.35f, Random.Range(0.96f, 1.04f));
+        Shot(_crashLight, 0.8f, Random.Range(0.85f, 1.15f));
+        Shot(_crashGen, 0.25f, Random.Range(0.96f, 1.04f));
     }
 
     /// <summary>Odullu "devam" sonrasi: carpismada kisilan muzigi geri ac.</summary>
@@ -198,7 +198,7 @@ public sealed class DriverAudio : MonoBehaviour
         if (_synth != null)
         {
             float vol = sound ? 0.42f * _engVol : 0f;
-            if (_engLow != null) vol *= 0.25f;   // our engine layers lead, the synth stays underneath
+            if (_engLow != null) vol *= 0.12f;   // our engine layers lead, the synth stays underneath
             // azami hizin ustunde devir son viteste yavasca yukselir ama sinira dayanmaz
             float sEng = _speed01 <= 1f ? _speed01 : 1f + 0.25f * (1f - Mathf.Exp(-(_speed01 - 1f) * 2f));
             _synth.Drive(dt, sEng, _throttle, _running, _brakeAmt > 0.2f, vol);
@@ -208,13 +208,13 @@ public sealed class DriverAudio : MonoBehaviour
         if (_engLow != null)
         {
             float s = Mathf.Clamp01(_speed01);
-            float on = sound && _running ? _engVol * (0.6f + 0.4f * _throttle) : 0f;
+            float on = sound && _running ? _engVol * (0.75f + 0.25f * _throttle) : 0f;
             float pitch = 0.85f + s * 0.45f;
-            Lerp(_engLow, on * Mathf.Clamp01(1f - s * 1.8f) * 0.7f, pitch, k);
-            Lerp(_engMid, on * Mathf.Clamp01(1f - Mathf.Abs(s - 0.5f) * 2.5f) * 0.7f, pitch, k);
-            Lerp(_engHigh, on * Mathf.Clamp01((s - 0.55f) * 2.5f) * 0.7f, pitch, k);
+            Lerp(_engLow, on * Mathf.Clamp01(1f - s * 1.8f), pitch, k);
+            Lerp(_engMid, on * Mathf.Clamp01(1f - Mathf.Abs(s - 0.5f) * 2.5f), pitch, k);
+            Lerp(_engHigh, on * Mathf.Clamp01((s - 0.55f) * 2.5f), pitch, k);
         }
-        Lerp(_amb, sound && _running ? 0.35f : 0f, 1f, k);
+        Lerp(_amb, sound && _running ? 0.6f : 0f, 1f, k);
 
         float sw = Mathf.Min(_speed01, 1.3f);
         Lerp(_wind, sound && _running ? 0.05f + sw * sw * 0.2f : 0f, 0.9f + sw * 0.3f, k);
@@ -222,9 +222,9 @@ public sealed class DriverAudio : MonoBehaviour
         float kb = 1f - Mathf.Exp(-dt * 12f);
         float rub = sound && _running ? _brakeAmt * Mathf.Clamp01(sw * 1.6f) * 0.2f : 0f;
         Lerp(_rub, rub, 0.75f + sw * 0.5f, kb);
-        float hard = Mathf.Clamp01((_brakeAmt - 0.75f) / 0.25f) * Mathf.Clamp01((sw - 0.4f) / 0.3f);
+        float hard = Mathf.Clamp01((_brakeAmt - 0.4f) / 0.3f) * Mathf.Clamp01((sw - 0.25f) / 0.3f);
         float abs = 0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 75f);          // ABS titresimi
-        Lerp(_screech, sound && _running ? hard * 0.2f * abs : 0f, 0.95f + sw * 0.12f, kb);
+        Lerp(_screech, sound && _running ? hard * 0.7f * abs : 0f, 0.95f + sw * 0.12f, kb);
     }
 
     private static void Lerp(AudioSource s, float vol, float pitch, float k)
