@@ -19,7 +19,7 @@ public sealed class DriverAudio : MonoBehaviour
 
     // game-audio final: our sound layers (Resources/SoundDesign)
     private AudioSource _engLow, _engMid, _engHigh, _amb;
-    private AudioClip _crashLight, _engineStart;
+    private AudioClip _crashLight, _engineStart, _horn1, _horn2;
 
     private AudioClip _crash, _coin, _whoosh, _beep, _go, _blowoff, _brake;
 
@@ -49,6 +49,8 @@ public sealed class DriverAudio : MonoBehaviour
         _crash = SoundBank.Or("sfx_car_crash_heavy_01", Clip("crash"));
         _crashLight = SoundBank.Get("sfx_car_crash_light_01");
         _engineStart = SoundBank.Get("sfx_engine_start_01");
+        _horn1 = SoundBank.Get("sfx_car_horn_01");
+        _horn2 = SoundBank.Get("sfx_car_horn_02");
         _coin = SoundBank.Or("sfx_coin_pickup_01", Clip("coin"));
         _whoosh = SoundBank.Or("sfx_traffic_car_pass_01", Clip("whoosh"));
         _beep = SoundBank.Or("ui_countdown_beep_01", Clip("beep"));
@@ -184,9 +186,22 @@ public sealed class DriverAudio : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ dongu
+    /// <summary>Horn (own Clio 5 recordings): random take + slight pitch variation. Key press trigger (H).</summary>
+    public void Horn()
+    {
+        AudioClip h = Random.value < 0.5f ? _horn1 : _horn2;
+        if (h == null) h = _horn1 ?? _horn2;
+        Shot(h, 1f, Random.Range(0.97f, 1.03f));
+    }
+
     private void Update()
     {
         bool sound = GameSettings.Sound;
+#if ENABLE_INPUT_SYSTEM
+        if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.hKey.wasPressedThisFrame) Horn();
+#else
+        if (Input.GetKeyDown(KeyCode.H)) Horn();
+#endif
         bool paused = Time.timeScale <= 0f;
         if (paused != _paused)
         {

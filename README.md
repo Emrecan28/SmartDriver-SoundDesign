@@ -46,7 +46,7 @@ Driving mode: start engine → accelerate → change lanes around traffic → co
 | 2 | sfx_engine_loop_low/mid/high_01 | Engine loop (3 layers) | SFX | Speed (continuous) | 3D mono | SFX | Crossfade + pitch by speed | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
 | 3 | foley_tyre_screech_01 | Tyre screech | Foley | Hard brake at speed | 2D | SFX | Volume/pitch by brake & speed | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
 | 4 | foley_brake_squeal_01 | Brake | Foley | Key press / brake button | 2D | SFX | Random pitch, volume by speed | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
-| 5 | sfx_car_horn_01/02 | Horn (Renault Clio 5) | SFX | Key press / horn button | 2D | UI | Random clip + pitch | Own recording – Emrecan Garip |
+| 5 | sfx_car_horn_01/02 | Horn (Renault Clio 5) | SFX | Key press (H) in drive mode, puzzle level start | 2D | SFX / UI | Random clip + pitch | Own recording – Emrecan Garip |
 | 6 | sfx_car_crash_heavy_01 / light_01 | Crash (layered) | SFX | Collision | 2D | SFX | Layers + random pitch | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
 | 7 | sfx_traffic_car_pass_01 | Near miss / passing car | SFX | Distance (near miss) | 2D | SFX | Random pitch | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
 | 8 | sfx_coin_pickup_01 | Coin pickup | SFX | Collision (trigger) | 2D | SFX | Pitch rises on streaks | Own recording – Karahan Yüce |
