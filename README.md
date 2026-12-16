@@ -67,4 +67,4 @@ Driving mode: start engine → accelerate → change lanes around traffic → co
 - No third-party sound files are used in the sounds listed above.
 
 ## Gameplay Video
-Link: TBD
+[Docs/SmartDriver_SoundDesign_Gameplay.mp4](Docs/SmartDriver_SoundDesign_Gameplay.mp4) – 1 min 48 s: menu, 5 puzzle levels and the drive mode, with all sounds.
