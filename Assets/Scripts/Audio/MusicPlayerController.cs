@@ -119,7 +119,9 @@ public sealed class MusicPlayerController : MonoBehaviour
         _menu.mute = false;
         _game.mute = false;
         Fade(_menu, on && !_gameplay ? Volume : 0f, step);
-        Fade(_game, on && _gameplay ? GameplayVolume : 0f, step);
+        // puzzle levels play only the soft ambient pad (SoundBank); the drive music stays in drive mode
+        bool puzzle = SceneManager.GetActiveScene().name.StartsWith("Gameplayscene");
+        Fade(_game, on && _gameplay && !puzzle ? GameplayVolume : 0f, step);
     }
 
     private static void Fade(AudioSource s, float target, float step)

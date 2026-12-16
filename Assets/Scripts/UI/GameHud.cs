@@ -213,7 +213,8 @@ public sealed class GameHud : MonoBehaviour
         }
         else if (sec <= hurryAt)
         {
-            Sfx.ClockTick(_tockNext, 0.32f);
+            // game-audio final: calm background, no ticking until the last seconds
+            // Sfx.ClockTick(_tockNext, 0.32f);
             _tockNext = !_tockNext;
             Wobble(6f, 0.3f);
             _shake = 0.7f;
@@ -222,7 +223,8 @@ public sealed class GameHud : MonoBehaviour
         {
             if (sec % 5 == 0)
             {
-                Sfx.ClockTick(false, 0.22f);
+                // game-audio final: calm background, no ticking until the last seconds
+            // Sfx.ClockTick(false, 0.22f);
                 Wobble(9f, 0.5f);
             }
         }

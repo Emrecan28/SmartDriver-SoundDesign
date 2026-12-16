@@ -53,17 +53,17 @@ Driving mode: start engine → accelerate → change lanes around traffic → co
 | 9 | foley_puzzle_car_slide_01 | Puzzle car slide | Foley | Tap / drag a car | 2D | SFX | Random pitch, rises on combos | Own recording – Karahan Yüce |
 | 10 | foley_puzzle_car_bump_01-03 | Puzzle car bump | Foley | Collision with blocked car | 2D | SFX | 3 clips + random pitch | Procedural synthesis (Python/numpy) – Emrecan Garip |
 | 11 | amb_highway_loop_01 | Highway ambience | Ambience | Game state (drive mode, loop) | 2D stereo | Ambience | Passing cars panned L/R | Procedural synthesis (Python/numpy) – Emrecan Garip (replaced the noisy first recording) |
-| 12 | amb_parking_loop_01 | Parking area ambience | Ambience | Entering a puzzle level (scene) | 2D stereo | Ambience | – | Own recording – Karahan Yüce |
+| 12 | mus_parking_ambient_loop_01 | Soft ambient pad (puzzle levels) | Music | Entering a puzzle level (scene) | 2D stereo | Music | – | Procedural synthesis (Python/numpy) – Emrecan Garip |
 | 13 | ui_countdown_beep_01 / go_01 | Countdown | UI | Game state (race start) | 2D | SFX | – | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
 | 14 | ui_button_click_01 | UI click | UI | UI click | 2D | UI | – | Own recording – Karahan Yüce |
 | 15 | ui_jingle_win_01 / gameover_01 | Win / game over jingle | UI | Game state | 2D | UI | – | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
 | 16 | mus_drive_loop_01 | Background music | Music | Game state (loop) | 2D stereo | Music | – | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
 
-**Own recordings:** 7 files (team minimum for 2 people: 3). Karahan: #1, #8, #9, #12, #14. Emrecan: #5 (two horn takes).
+**Own recordings:** 6 files used in game (team minimum for 2 people: 3). Karahan: #1, #8, #9, #14 (+ the parking ambience recording kept in `Assets/Audio/Recordings`). Emrecan: #5 (two horn takes).
 
 ## Credits & Licences
-- **Own recordings** (#1, #5, #8, #9, #12, #14) – recorded by the team, our own work.
-- **Procedural / code-made sounds** (#2, #3, #4, #6, #7, #10, #11, #13, #15, #16) – generated with our own Python code (`Tools/generate_sounds.py`, and numpy synthesis for #10 and #11), no external samples. The script was written with help from an AI assistant (Claude, Anthropic).
+- **Own recordings** (#1, #5, #8, #9, #14) – recorded by the team, our own work.
+- **Procedural / code-made sounds** (#2, #3, #4, #6, #7, #10, #11, #12, #13, #15, #16) – generated with our own Python code (`Tools/generate_sounds.py`, and numpy synthesis for #10, #11 and #12), no external samples. The script was written with help from an AI assistant (Claude, Anthropic).
 - No third-party sound files are used in the sounds listed above.
 
 ## Gameplay Video

@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 /// <summary>
 /// Game-audio final project: our team's sounds (Resources/SoundDesign) and the Audio Mixer
 /// (Resources/SoundDesignMixer: Music, SFX, Ambience, UI). Every AudioSource in the game is routed to a group.
-/// Also plays the parking ambience bed in puzzle levels.
+/// Also plays a very quiet ambient music pad in puzzle levels.
 /// </summary>
 public static class SoundBank
 {
@@ -66,12 +66,12 @@ public static class SoundBank
             _bed.loop = true;
             _bed.playOnAwake = false;
             _bed.spatialBlend = 0f;
-            _bed.clip = Get("amb_parking_loop_01");
-            Route(_bed, Ambience);
+            _bed.clip = Get("mus_parking_ambient_loop_01");   // soft ambient pad instead of the parking recording
+            Route(_bed, Music);
         }
         bool puzzle = scene.StartsWith("Gameplayscene");
         bool on = puzzle && PlayerPrefs.GetInt("sound_enabled", 1) == 1 && _bed.clip != null;
-        if (on && !_bed.isPlaying) { _bed.volume = 0.15f; _bed.Play(); }
+        if (on && !_bed.isPlaying) { _bed.volume = 0.07f; _bed.Play(); }
         else if (!on && _bed.isPlaying) _bed.Stop();
     }
 }
