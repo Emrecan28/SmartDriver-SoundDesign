@@ -193,7 +193,9 @@ public static class PlayerSessionAnalytics
     {
         SetContext(PlayContext.Gameplay, mode);
         _runCounts.Remove(AdPlacements.Revive);
-        MonAnalytics.Log("level_start", "mode", mode, "level", level);
+        _runCounts.Remove(AdPlacements.FreeBooster);
+        if (mode == PuzzleRun.Mode) PuzzleRun.Begin(level);
+        MonAnalytics.Log("level_start", PuzzleRun.With(mode, "mode", mode, "level", level));
     }
 
     public static void LevelComplete(string mode, int level, int stars, int coins)
@@ -203,7 +205,8 @@ public static class PlayerSessionAnalytics
         P.consecutiveFails = 0;
         SessionLevels++;
         P.recentResults = PushInt(P.recentResults, 1, 12);
-        MonAnalytics.Log("level_complete", "mode", mode, "level", level, "stars", stars, "coins", coins);
+        MonAnalytics.Log("level_complete", PuzzleRun.With(mode, "mode", mode, "level", level, "stars", stars, "coins", coins));
+        if (mode == PuzzleRun.Mode) PuzzleRun.End(true);
         Save();
     }
 
@@ -215,7 +218,8 @@ public static class PlayerSessionAnalytics
         SessionLevels++;
         SessionFails++;
         P.recentResults = PushInt(P.recentResults, 0, 12);
-        MonAnalytics.Log("level_fail", "mode", mode, "level", level, "reason", reason, "consecutive_fails", P.consecutiveFails);
+        MonAnalytics.Log("level_fail", PuzzleRun.With(mode, "mode", mode, "level", level, "reason", reason, "consecutive_fails", P.consecutiveFails));
+        if (mode == PuzzleRun.Mode) PuzzleRun.End(false);
         Save();
     }
 
@@ -253,6 +257,7 @@ public static class PlayerSessionAnalytics
         if (placement == AdPlacements.FreeCoins) { P.freeCoinsToday++; P.lastFreeCoinsUnix = NowUnix; }
         if (placement == AdPlacements.Revive) P.revives++;
         _runCounts[placement] = RunCount(placement) + 1;
+        Economy.AddDay("ad_" + placement, 1);
         LastRewardedAt = SessionSec;
         Save();
     }

@@ -168,7 +168,7 @@ public static class CoinArt
         {
             if (_pause != null) return _pause;
             Raster c = new Raster(160, 160);
-            c.Fill((x, y) => RoundRect(x, y, 80f, 80f, 70f, 70f, 26f), C(16, 20, 28, 0.5f));
+            c.Fill((x, y) => RoundRect(x, y, 80f, 80f, 70f, 70f, 26f), C(13, 18, 33, 0.72f));
             c.Fill((x, y) => Mathf.Abs(RoundRect(x, y, 80f, 80f, 69f, 69f, 25f)) - 1.6f, C(255, 255, 255, 0.22f));
             c.Fill((x, y) => RoundRect(x, y, 62f, 80f, 9f, 30f, 6f), C(255, 255, 255, 0.95f));
             c.Fill((x, y) => RoundRect(x, y, 98f, 80f, 9f, 30f, 6f), C(255, 255, 255, 0.95f));

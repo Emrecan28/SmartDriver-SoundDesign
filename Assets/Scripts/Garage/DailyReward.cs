@@ -17,8 +17,8 @@ public sealed class DailyReward : MonoBehaviour
     private const string MenuScene = "Menuscenes";
     private const int SortingOrder = 1095;
 
-    /// <summary>1..7. gun odulleri (bir bolum 10-45 coin kazandirir).</summary>
-    private static readonly int[] Rewards = { 25, 35, 45, 60, 75, 100, 200 };
+    /// <summary>1..7. gun odulleri (MonetizationConfig.Economy.cs).</summary>
+    private static int[] Rewards => Economy.C.dailyRewards;
 
     private static DailyReward _host;
     private static KitPanel _panel;
@@ -110,6 +110,8 @@ public sealed class DailyReward : MonoBehaviour
 
         p.Y += 4f;
         p.AddButton(v, "ui_btn_green", "CLAIM", 220f, 0f, () => Claim(day, today, amount), null, 50f, 20f);
+        // istege bagli: reklam izleyen iki katini alir (reklam hazir degilse dugme hic gorunmez)
+        RewardedAdController.AddRewardedButton(p, v, AdPlacements.DailyDouble, "x2  +" + amount * 2 + " COINS", () => Claim(day, today, amount * 2), 220f, 44f, 16f);
         p.AddLabel(v, "COME BACK TOMORROW FOR MORE!", 10f, 14f, new Color(1f, 1f, 1f, 0.7f));
         p.SetHeight(p.Y + 20f);
     }
@@ -120,7 +122,7 @@ public sealed class DailyReward : MonoBehaviour
         PlayerPrefs.SetInt(LastKey, today);
         PlayerPrefs.SetInt(StreakKey, day);
         PlayerPrefs.Save();
-        Wallet.Add(amount);
+        Wallet.Add(amount, "daily");
         Sfx.Celebrate();
         Fx.Confetti(40);
         GameSettings.Vibrate();

@@ -10,7 +10,7 @@ using UnityEngine;
 /// Sanitize() her yuklemeden sonra degerleri guvenli araliga ceker: yanlis bir uzak ayar reklam yagmuru yapamaz.
 /// </summary>
 [Serializable]
-public sealed class MonetizationConfig
+public sealed partial class MonetizationConfig
 {
     public int version = 1;
 
@@ -54,15 +54,15 @@ public sealed class MonetizationConfig
     public int noInterstitialAfterConsecutiveFails = 2; // ust uste bu kadar kayiptan sonra gecis reklami YOK (sinirli oyuncu somurulmez)
 
     // ---------------- odullu reklam
-    public int rewardedMaxPerDay = 25;
+    public int rewardedMaxPerDay = 40;
     public int doubleCoinsMaxPerDay = 12;
     public int doubleCoinsMinReward = 10;               // cok kucuk odulu 2 katlamak icin reklam teklif etme
     public int doubleCoinsMaxBonus = 400;               // ekonomi korumasi: 2x ile en fazla bu kadar ek coin
     public int reviveMaxPerRun = 1;
     public float reviveMinRunSec = 20f;                 // cok kisa surusler icin devam teklifi yok
-    public int freeCoinsAmount = 120;
-    public int freeCoinsMaxPerDay = 5;
-    public float freeCoinsCooldownMin = 15f;
+    public int freeCoinsAmount = 60;
+    public int freeCoinsMaxPerDay = 6;
+    public float freeCoinsCooldownMin = 10f;
     public float offerDeclineCooldownMin = 8f;          // oyuncu "hayir" derse ayni teklif bu sure gosterilmez
 
     // ---------------- banner
@@ -121,6 +121,7 @@ public sealed class MonetizationConfig
         childInterstitialMinIntervalSec = Mathf.Clamp(childInterstitialMinIntervalSec, 180f, 3600f);
         childInterstitialMaxPerSession = Mathf.Clamp(childInterstitialMaxPerSession, 0, 3);
         if (experiments == null) experiments = new ExperimentDef[0];
+        SanitizeEconomy();
 
         if (childDirected)
         {

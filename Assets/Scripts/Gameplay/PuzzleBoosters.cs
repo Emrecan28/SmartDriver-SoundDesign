@@ -1,25 +1,26 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// Bulmaca guclendiricileri (ust bardaki alet cantasi). Simdilik altinla alinir; reklam baglaninca
-/// "reklam izle, ucretsiz kullan" secenegi buraya eklenecek.
+/// Bulmaca guclendiricileri (ust bardaki alet cantasi). Once stoktan (paket / hediye), yoksa altinla kullanilir; ayni
+/// denemede her tekrar daha pahalidir. Deneme basina bir kez reklam izleyip ucretsiz +hamle / +sure alinabilir.
 ///  * Cekici: dokunulan bir arabayi tahtadan kaldirir.
 ///  * +5 hamle: bu bolumun hamle hakkina ekler (hamle siniri olan bolumlerde).
 ///  * +30 saniye: bu bolumun suresine ekler.
+/// Fiyatlar: MonetizationConfig.Economy.cs
 /// </summary>
 public static class PuzzleBoosters
 {
-    public const int TowPrice = 100;
-    public const int MovesPrice = 40;
-    public const int TimePrice = 40;
     private const int SortingOrder = 940;
+    private const int MovesGain = 5, TimeGain = 30;
 
-    private static KitPanel _panel;
-    private static TMP_Text _info;
+    private static OfferPanel _panel;
 
     public static bool Picking { get; private set; }
+
+    private static int TowPrice => Economy.Escalate(Economy.C.towPrice, Economy.C.boosterRepeatStep, PuzzleRun.Tows);
+    private static int MovesPrice => Economy.Escalate(Economy.C.movesPrice, Economy.C.boosterRepeatStep, PuzzleRun.ExtraMoves / MovesGain);
+    private static int TimePrice => Economy.Escalate(Economy.C.timePrice, Economy.C.boosterRepeatStep, PuzzleRun.ExtraTime / TimeGain);
 
     public static void Open()
     {
@@ -29,43 +30,26 @@ public static class PuzzleBoosters
         CancelPick();
         Time.timeScale = 0f;
 
-        _panel = KitPanel.Create("BoosterPanel", SortingOrder, "BOOSTERS", true, true, Close);
-        _panel.Closed = () => { _panel = null; Time.timeScale = 1f; };
-        RectTransform v = _panel.NewView("Main");
-        _panel.Y = KitPanel.TopPad + 2f;
-
-        // bakiye
-        RectTransform bal = _panel.AddRow(v, 30f, UIKit.DarkTint, 140f);
-        Image coin = UIKit.NewIcon("Coin", bal, "ui_icon_coin", 22f);
-        UIKit.Place(coin.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 22f), new Vector2(10f, 0f));
-        TMP_Text amount = UIKit.NewText("Amount", bal, Wallet.Coins.ToString(), 16f, Color.white, TextAlignmentOptions.Center, true);
-        UIKit.Stretch(amount.rectTransform);
-        amount.rectTransform.offsetMin = new Vector2(30f, 0f);
-
         bool limited = GameStats.HasMoveLimit;
-        AddBooster(v, BoosterArt.Hook(), null, "TOW TRUCK", "REMOVES ONE CAR", TowPrice, true, () =>
-        {
-            Close();
-            StartPick();
-        });
-        AddBooster(v, BoosterArt.Badge(), "+5", "+5 MOVES", limited ? "MORE MOVES FOR THIS LEVEL" : "NO MOVE LIMIT IN THIS LEVEL",
-            MovesPrice, limited, () =>
+        _panel = OfferPanel.Create("BoosterPanel", SortingOrder, "BOOSTERS",
+            () => Wallet.Coins + "|" + BoosterStock.Count(BoosterStock.Kind.Tow) + "|" + BoosterStock.Count(BoosterStock.Kind.Moves) + "|" +
+                  BoosterStock.Count(BoosterStock.Kind.Time) + "|" + AdManager.CanOffer(AdPlacements.FreeBooster),
+            (p, v) =>
             {
-                if (!Wallet.TrySpend(MovesPrice)) return;
-                GameStats.AddBonusMoves(5);
-                Sfx.Star(1);
-                Close();
-            });
-        AddBooster(v, UIKit.GetSprite("ui_icon_timer"), null, "+30 SECONDS", "MORE TIME FOR THIS LEVEL", TimePrice, t != null, () =>
-        {
-            if (!Wallet.TrySpend(TimePrice)) return;
-            if (GameplayTimerAndLevelUI.Instance != null) GameplayTimerAndLevelUI.Instance.AddSeconds(30f);
-            Sfx.Star(1);
-            Close();
-        });
-
-        _info = _panel.AddLabel(v, "", 13f, 18f, new Color(1f, 0.85f, 0.4f, 1f));
-        _panel.SetHeight(_panel.Y + 12f);
+                p.Balance(v);
+                AddBooster(p, v, BoosterStock.Kind.Tow, BoosterArt.Hook(), null, "TOW TRUCK", "REMOVES ONE CAR", TowPrice, true, () =>
+                {
+                    Close();
+                    StartPick();
+                });
+                AddBooster(p, v, BoosterStock.Kind.Moves, BoosterArt.Badge(), "+5", "+5 MOVES", limited ? "MORE MOVES FOR THIS LEVEL" : "NO MOVE LIMIT IN THIS LEVEL",
+                    MovesPrice, limited, () => { if (Pay(BoosterStock.Kind.Moves, MovesPrice)) GiveMoves(); });
+                AddBooster(p, v, BoosterStock.Kind.Time, UIKit.GetSprite("ui_icon_timer"), null, "+30 SECONDS", "MORE TIME FOR THIS LEVEL",
+                    TimePrice, t != null, () => { if (Pay(BoosterStock.Kind.Time, TimePrice)) GiveTime(); });
+                // istege bagli: reklam izle, ucretsiz kullan (deneme basina bir kez)
+                if (limited) RewardedAdController.AddRewardedButton(p.Kit, v, AdPlacements.FreeBooster, "+5 MOVES", GiveMoves, 240f, 46f, 17f);
+                else if (t != null) RewardedAdController.AddRewardedButton(p.Kit, v, AdPlacements.FreeBooster, "+30 SECONDS", GiveTime, 240f, 46f, 17f);
+            }, Close);
     }
 
     public static void Close()
@@ -75,53 +59,48 @@ public static class PuzzleBoosters
         Time.timeScale = 1f;
     }
 
-    private static void AddBooster(RectTransform v, Sprite icon, string iconText, string name, string desc, int price, bool usable,
-        System.Action use)
+    private static bool Pay(BoosterStock.Kind kind, int price) => BoosterStock.TryUse(kind) || Wallet.TrySpend(price, "booster_" + kind);
+
+    private static void GiveMoves()
     {
-        RectTransform row = _panel.AddRow(v, 58f, UIKit.RowTint);
-        Image ic = UIKit.NewImage("Icon", row, icon, Color.white);
-        ic.preserveAspect = true;
-        UIKit.Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(42f, 42f), new Vector2(30f, 0f));
-        if (!string.IsNullOrEmpty(iconText))
-        {
-            TMP_Text it = UIKit.NewText("T", ic.rectTransform, iconText, 17f, new Color32(36, 40, 82, 255), TextAlignmentOptions.Center);
-            UIKit.Stretch(it.rectTransform);
-        }
+        GameStats.AddBonusMoves(MovesGain);
+        PuzzleRun.ExtraMoves += MovesGain;
+        Sfx.Star(1);
+        Close();
+    }
 
-        TMP_Text n = UIKit.NewText("Name", row, name, 15f, Color.white, TextAlignmentOptions.Left, true);
-        UIKit.Place(n.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(128f, 22f), new Vector2(58f, 1f));
-        n.enableAutoSizing = true; n.fontSizeMin = 9f; n.fontSizeMax = 15f;
-        TMP_Text d = UIKit.NewText("Desc", row, desc, 9.5f, new Color(1f, 1f, 1f, 0.8f), TextAlignmentOptions.TopLeft);
-        UIKit.Place(d.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(128f, 24f), new Vector2(58f, -1f));
-        d.enableAutoSizing = true; d.fontSizeMin = 7f; d.fontSizeMax = 9.5f;
+    private static void GiveTime()
+    {
+        if (GameplayTimerAndLevelUI.Instance != null) GameplayTimerAndLevelUI.Instance.AddSeconds(TimeGain);
+        PuzzleRun.ExtraTime += TimeGain;
+        Sfx.Star(1);
+        Close();
+    }
 
-        Button b = null;
-        b = UIKit.PillButton(row, usable ? "ui_btn_green" : "ui_btn_blue", price.ToString(), new Vector2(84f, 38f), 16f, () =>
-        {
-            if (!usable) return;
-            if (!Wallet.CanAfford(price))
+    private static void AddBooster(OfferPanel p, RectTransform v, BoosterStock.Kind kind, Sprite icon, string iconText, string name, string desc,
+        int price, bool usable, System.Action use)
+    {
+        int stock = BoosterStock.Count(kind);
+        bool afford = stock > 0 || Wallet.CanAfford(price);
+        Button b = p.Row(v, icon, name, desc, stock > 0 ? "ui_btn_yellow" : usable ? "ui_btn_green" : "ui_btn_blue",
+            stock > 0 ? "USE x" + stock : price.ToString(), stock > 0 ? null : "ui_icon_coin", () =>
             {
-                if (_info != null) _info.text = Loc.T("NOT ENOUGH COINS", _info.font);
-                if (b != null) FxRunner.Get().StartCoroutine(KitPanel.Punch((RectTransform)b.transform, 0.15f));
-                return;
-            }
-            use();
-        }, "ui_icon_coin");
-        UIKit.Place((RectTransform)b.transform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(84f, 38f), new Vector2(-8f, 0f));
-        if (!usable)
-        {
-            CanvasGroup g = b.gameObject.AddComponent<CanvasGroup>();
-            g.alpha = 0.45f;
-        }
+                if (!usable) return;
+                if (!afford) { CoinOffer.Show(SortingOrder + 50); return; }
+                use();
+            }, 58f, null, iconText);
+        if (!usable) b.gameObject.AddComponent<CanvasGroup>().alpha = 0.45f;
+        else if (!afford) LivesPanel.Dim(b);
     }
 
     // ------------------------------------------------------------------ cekici: araba secimi
     private static void StartPick()
     {
         Picking = true;
+        int price = TowPrice;
         TouchControls.CarPicker = car =>
         {
-            if (car != null && !car.Removed && Wallet.TrySpend(TowPrice)) car.Tow();
+            if (car != null && !car.Removed && Pay(BoosterStock.Kind.Tow, price)) { car.Tow(); PuzzleRun.Tows++; }
             CancelPick();
         };
         Guide.Show(new GuideStep
@@ -145,7 +124,7 @@ public static class PuzzleBoosters
 public static class BoosterArt
 {
     private static Sprite _hook, _badge, _box;
-    private static readonly Color Navy = new Color32(36, 40, 82, 255);
+    internal static readonly Color Navy = new Color32(36, 40, 82, 255);
 
     /// <summary>Sari daire icinde cekici kancasi.</summary>
     public static Sprite Hook()
@@ -203,30 +182,31 @@ public static class BoosterArt
         return _box;
     }
 
-    private static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
+    internal static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
 
-    private static Sprite Draw(int n, System.Func<Vector2, Color> f)
+    internal static Sprite Draw(int size, System.Func<Vector2, Color> f)
     {
-        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        int n = size * 2;           // cift cozunurluk: telefonda net
+        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, true);
         tex.wrapMode = TextureWrapMode.Clamp;
         Color32[] px = new Color32[n * n];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
-                px[y * n + x] = f(new Vector2(x + 0.5f, y + 0.5f));
+                px[y * n + x] = f(new Vector2(x + 0.5f, y + 0.5f) * 0.5f);
         tex.SetPixels32(px);
         tex.Apply();
         return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
     }
 
-    private static float Cover(float sdf) => Mathf.Clamp01(0.5f - sdf);
+    internal static float Cover(float sdf) => Mathf.Clamp01(0.5f - sdf * 2f);
 
-    private static float Box(Vector2 p, Vector2 half, float r = 0f)
+    internal static float Box(Vector2 p, Vector2 half, float r = 0f)
     {
         Vector2 q = new Vector2(Mathf.Abs(p.x), Mathf.Abs(p.y)) - half + new Vector2(r, r);
         return new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - r;
     }
 
-    private static Color Over(Color under, Color top, float a)
+    internal static Color Over(Color under, Color top, float a)
     {
         if (a <= 0f) return under;
         float ta = top.a * a;

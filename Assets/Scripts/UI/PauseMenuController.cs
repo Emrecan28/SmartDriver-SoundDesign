@@ -53,10 +53,7 @@ public sealed class PauseMenuController : MonoBehaviour
         int level = LevelProgression.GetCurrentLevel();
         _panel.AddLabel(v, "LEVEL " + level, 15f, 20f, new Color(1f, 1f, 1f, 0.85f));
         _panel.Y += 2f;
-        _panel.AddButton(v, "ui_btn_green", "RESUME", 220f, 0f, Resume, "ui_g_play", 46f, 18f);
-        _panel.AddButton(v, "ui_btn_yellow", "RESTART", 220f, 0f, Restart, "ui_g_restart", 46f, 18f);
-        _panel.AddButton(v, "ui_btn_blue", "SETTINGS", 220f, 0f, GoSettings, "ui_g_gear", 46f, 18f);
-        _panel.AddButton(v, "ui_btn_red", "MAIN MENU", 220f, 0f, GoMenu, "ui_g_home", 46f, 18f);
+        PauseKit.AddButtons(_panel, v, Resume, Restart, GoSettings, GoMenu, GoCareer);
         _panel.SetHeight(_panel.Y + 16f);
     }
 
@@ -73,6 +70,12 @@ public sealed class PauseMenuController : MonoBehaviour
     public void Restart()
     {
         if (_loading) return;
+        if (Lives.AtRisk)
+        {
+            int level = LevelProgression.GetCurrentLevel();
+            LeaveConfirm.Show(() => { Lives.FailAttempt(); Lives.Gate(level, Restart, GoCareer, SortingOrder + 20); });
+            return;
+        }
         _loading = true;
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name, LoadSceneMode.Single);
@@ -81,9 +84,19 @@ public sealed class PauseMenuController : MonoBehaviour
     public void GoMenu()
     {
         if (_loading) return;
+        if (Lives.AtRisk) { LeaveConfirm.Show(() => { Lives.FailAttempt(); GoMenu(); }); return; }
         _loading = true;
         Time.timeScale = 1f;
         SceneManager.LoadScene(menuSceneName, LoadSceneMode.Single);
+    }
+
+    /// <summary>Kariyer: bolum haritasi.</summary>
+    public void GoCareer()
+    {
+        if (_loading) return;
+        if (Lives.AtRisk) { LeaveConfirm.Show(() => { Lives.FailAttempt(); GoCareer(); }); return; }
+        _loading = true;
+        PauseKit.GoCareer();
     }
 
     /// <summary>Ayarlari oyundan cikmadan, pause menusunun ustunde acar.</summary>

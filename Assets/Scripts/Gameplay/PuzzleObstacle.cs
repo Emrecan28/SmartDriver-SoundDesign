@@ -8,7 +8,8 @@ using UnityEngine.UI;
 /// 61+ bolumlerin yeni engelleri (Resources/Puzzle/levels.txt 5. alan):
 ///  C koni grubu, B beton bariyer, W yol calismasi  -> sabit engel (duvar gibi)
 ///  G bariyer kolu: belli sayida hamleden sonra kalkar (uzerindeki sayi kalan hamleyi gosterir)
-///  P yaya gecidi: arada bir yayalar karsiya gecer; gecerken araclar o seride giremez
+///  P yaya gecidi: yayalar kaldirimda kendi yerlerinde bekler, sabit araliklarla ve yalniz zebranin ustunden gecer;
+///    gecise az kala sari sayac, gecerken kirmizi sayac gorunur, araclar o seride giremez
 /// Engellerin hepsi cozucuyle dogrulanmis yerlere konur (bolum her zaman cozulebilir).
 /// </summary>
 public sealed class PuzzleObstacle : MonoBehaviour
@@ -29,11 +30,20 @@ public sealed class PuzzleObstacle : MonoBehaviour
     private float _vanish;
     private Vector3 _visualScale = Vector3.one;
     private float _armAngle, _armTarget;
-    private readonly List<Transform> _walkers = new List<Transform>();
-    private readonly List<float> _walkerSide = new List<float>();
-    private float _walkT = -1f, _nextWalk;
+    private sealed class Walker
+    {
+        public HumanFigure H;
+        public float Row;        // zebranin icindeki kendi sirasi (0-1)
+        public float Side;       // -1 sol kaldirimda, +1 sag kaldirimda
+        public float Delay;
+    }
+
+    private readonly List<Walker> _walkers = new List<Walker>();
+    private float _walkT = -1f, _wait = FirstWalk;
+    private MeshRenderer _lampRed, _lampGreen;
     private RectTransform _sign;
     private TMP_Text _signText;
+    private Image _signBg;
     private bool _built;
     private readonly List<Mesh> _meshes = new List<Mesh>();
 
@@ -59,7 +69,6 @@ public sealed class PuzzleObstacle : MonoBehaviour
             o._col = go.AddComponent<BoxCollider2D>();
             o._col.size = s.Area.size;
             if (s.Kind == 'P') o.SetBlocking(false);
-            o._nextWalk = Time.time + 3f + i;
         }
         Physics2D.SyncTransforms();
         FxRunner.Get().StartCoroutine(Intro());
@@ -140,20 +149,23 @@ public sealed class PuzzleObstacle : MonoBehaviour
             _visual.localScale = _visualScale * (1f - k * k);
             if (k >= 1f) _visual.gameObject.SetActive(false);
         }
-        UpdateSign(left);
+        UpdateSign(Blocking ? left : -1, SignRed);
     }
 
-    private void UpdateSign(int left)
+    private static readonly Color SignRed = new Color(0.86f, 0.16f, 0.16f, 0.95f), SignAmber = new Color(0.95f, 0.6f, 0.08f, 0.95f);
+
+    /// <summary>Engelin ustundeki yuvarlak sayac; left eksi ise gizli.</summary>
+    private void UpdateSign(int left, Color color)
     {
         if (_sign == null)
         {
-            if (!Blocking) return;
+            if (left < 0) return;
             GameObject cg = new GameObject("GateSign");
             cg.transform.SetParent(transform, false);
             UIKit.CreateCanvas(cg, 45);
             cg.GetComponent<GraphicRaycaster>().enabled = false;
-            Image bg = UIKit.NewImage("Bg", cg.transform, WatchArt.Disc(), new Color(0.86f, 0.16f, 0.16f, 0.95f));
-            _sign = bg.rectTransform;
+            _signBg = UIKit.NewImage("Bg", cg.transform, WatchArt.Disc(), color);
+            _sign = _signBg.rectTransform;
             _sign.anchorMin = _sign.anchorMax = Vector2.zero;
             _sign.sizeDelta = new Vector2(26f, 26f);
             Image rim = UIKit.NewImage("Rim", _sign, Guide.RingSprite(), Color.white);
@@ -161,8 +173,9 @@ public sealed class PuzzleObstacle : MonoBehaviour
             _signText = UIKit.NewText("N", _sign, "", 13f, Color.white, TextAlignmentOptions.Center, true);
             UIKit.Stretch(_signText.rectTransform);
         }
-        _sign.gameObject.SetActive(Blocking);
-        if (!Blocking) return;
+        if (_sign.gameObject.activeSelf != left >= 0) _sign.gameObject.SetActive(left >= 0);
+        if (left < 0) return;
+        _signBg.color = color;
         string s = left.ToString();
         if (_signText.text != s) _signText.text = s;
         Vector2? sp = Board3D.BoardToScreen(new Vector3(Area.center.x, Area.center.y, 0f), 2.2f);
@@ -176,27 +189,49 @@ public sealed class PuzzleObstacle : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ yaya gecidi
+    // Her yayanin sabit bir yeri var: zebranin iki basinda, kaldirimda bekler. Dongu hep ayni: WalkEvery saniyede bir
+    // gecis, son WarnFrom saniyede sari geri sayim. Sure dolunca serit doluysa araba cekilene kadar kaldirimda beklerler;
+    // hicbir zaman zebranin disina cikmaz, arabanin ustune yurumezler.
+    private const float FirstWalk = 9f, WalkEvery = 15f, WarnFrom = 3f, WalkSpeed = 1.75f;   // sn, sn, sn, m/sn
+    private const float Curb = 0.24f;   // seridin disinda (kaldirimda) bekleme payi
+
+    /// <summary>Son yayanin karsi kaldirima varmasina kadar gecen sure.</summary>
+    private float WalkTime
+    {
+        get
+        {
+            float last = 0f;
+            for (int i = 0; i < _walkers.Count; i++) last = Mathf.Max(last, _walkers[i].Delay);
+            return last + (Area.width + Curb * 2f) * CarView3D.K / WalkSpeed;
+        }
+    }
+
     private void UpdateWalk()
     {
         if (_walkT < 0f)
         {
-            if (Time.time < _nextWalk || Time.timeScale <= 0f) return;
-            if (!LaneClear()) { _nextWalk = Time.time + 0.5f; return; }
-            _walkT = 0f;
-            SetBlocking(true);
-            for (int i = 0; i < _walkerSide.Count; i++) _walkerSide[i] = Random.value < 0.5f ? -1f : 1f;
+            if (!GameplayStartSfx.Playing && !BoardSpin.Locked) _wait = Mathf.Max(0f, _wait - Time.deltaTime);
+            if (_wait <= 0f && Time.timeScale > 0f && !BoardSpin.Locked && LaneClear())
+            {
+                _walkT = 0f;
+                SetBlocking(true);
+            }
         }
         else
         {
             _walkT += Time.deltaTime;
-            float dur = Area.width / 0.9f + 0.6f;
-            if (_walkT >= dur)
+            if (_walkT >= WalkTime)
             {
+                for (int i = 0; i < _walkers.Count; i++) _walkers[i].Side = -_walkers[i].Side;   // artik karsi kaldirimda bekler
                 _walkT = -1f;
+                _wait = WalkEvery;
                 SetBlocking(false);
-                _nextWalk = Time.time + Random.Range(7f, 12f);
             }
         }
+        bool walking = _walkT >= 0f;
+        if (_lampRed != null) { _lampRed.enabled = !walking; _lampGreen.enabled = walking; }
+        if (walking) UpdateSign(Mathf.CeilToInt(WalkTime - _walkT), SignRed);
+        else UpdateSign(_wait > 0f && _wait <= WarnFrom ? Mathf.CeilToInt(_wait) : -1, SignAmber);
         PlaceWalkers();
     }
 
@@ -215,22 +250,19 @@ public sealed class PuzzleObstacle : MonoBehaviour
 
     private void PlaceWalkers()
     {
-        float dur = Area.width / 0.9f + 0.6f;
+        float len = Area.width + Curb * 2f, k = CarView3D.K;
         for (int i = 0; i < _walkers.Count; i++)
         {
-            Transform w = _walkers[i];
-            bool on = _walkT >= 0f;
-            if (w.gameObject.activeSelf != on) w.gameObject.SetActive(on);
-            if (!on) continue;
-            float u = Mathf.Clamp01((_walkT - i * 0.25f) / Mathf.Max(0.5f, dur - 0.6f));
-            float side = _walkerSide[i];
-            float x = side > 0f ? Mathf.Lerp(Area.xMin, Area.xMax, u) : Mathf.Lerp(Area.xMax, Area.xMin, u);
-            float y = Area.yMin + Area.height * (0.3f + 0.4f * (i % 2));
-            float bob = Mathf.Abs(Mathf.Sin(_walkT * 9f + i)) * 0.06f;
-            w.position = new Vector3(x * CarView3D.K, bob, y * CarView3D.K);
-            w.rotation = Quaternion.Euler(0f, side > 0f ? 90f : -90f, 0f);
-            float s = u <= 0f || u >= 1f ? 0f : 1f;
-            w.localScale = Vector3.one * Mathf.MoveTowards(w.localScale.x, s, Time.deltaTime * 6f);
+            Walker w = _walkers[i];
+            float dist = _walkT < 0f ? 0f : Mathf.Clamp((_walkT - w.Delay) * WalkSpeed / k, 0f, len);
+            float x = w.Side < 0f ? Area.xMin - Curb + dist : Area.xMax + Curb - dist;
+            float y = Area.yMin + Area.height * w.Row;
+            bool moving = dist > 0f && dist < len, arrived = dist >= len;
+            bool onCurb = x < Area.xMin || x > Area.xMax;
+            w.H.Root.position = new Vector3(x * k, onCurb ? 0.15f : 0.01f, y * k);
+            // karsiya varinca geri doner: hep yola bakarak bekler
+            w.H.Root.rotation = Quaternion.Euler(0f, (w.Side < 0f) != arrived ? 90f : -90f, 0f);
+            if (moving) w.H.Walk(dist * k); else w.H.Stand(Time.time);
         }
     }
 
@@ -326,8 +358,14 @@ public sealed class PuzzleObstacle : MonoBehaviour
                     float x0 = -w * 0.5f + seg * i, x1 = x0 + seg;
                     b.Quad(new Vector3(x0, 0.03f, -d * 0.5f), new Vector3(x0, 0.03f, d * 0.5f), new Vector3(x1, 0.03f, d * 0.5f), new Vector3(x1, 0.03f, -d * 0.5f), white);
                 }
-                for (int i = 0; i < 3; i++) _walkers.Add(BuildWalker(board.transform, i));
-                for (int i = 0; i < _walkers.Count; i++) _walkerSide.Add(1f);
+                int seed = Mathf.RoundToInt(Area.center.x * 31f + Area.center.y * 97f) & 1023;
+                for (int i = 0; i < 3; i++)
+                    _walkers.Add(new Walker
+                    {
+                        H = HumanFigure.Create(board.transform, (HumanFigure.Look)((seed + i) % HumanFigure.LookCount), seed + i * 5, 1.12f),
+                        Row = i == 0 ? 0.3f : i == 1 ? 0.72f : 0.86f, Side = i == 1 ? 1f : -1f, Delay = i * 0.55f
+                    });
+                BuildSignal(w, d);
                 break;
             }
         }
@@ -337,7 +375,7 @@ public sealed class PuzzleObstacle : MonoBehaviour
             r.transform.localPosition = Vector3.zero;
         }
         Car3DSettings.SetLayer(_visual);
-        for (int i = 0; i < _walkers.Count; i++) Car3DSettings.SetLayer(_walkers[i]);
+        for (int i = 0; i < _walkers.Count; i++) Car3DSettings.SetLayer(_walkers[i].H.Root);
     }
 
     private static void Cones(FlMeshBuilder b, float w, float d, FlMat orange, FlMat white, FlMat black)
@@ -359,33 +397,26 @@ public sealed class PuzzleObstacle : MonoBehaviour
             }
     }
 
-    private static readonly Color32[] Shirts =
+    /// <summary>Zebranin basindaki yaya isigi: kirmizi beklerken, yesil gecerken yanar.</summary>
+    private void BuildSignal(float w, float d)
     {
-        new Color32(70, 140, 230, 255), new Color32(240, 90, 110, 255), new Color32(90, 190, 110, 255), new Color32(250, 190, 60, 255)
-    };
-
-    private Transform BuildWalker(Transform parent, int i)
-    {
-        FlMeshBuilder b = new FlMeshBuilder();
-        FlMat shirt = new FlMat(Shirts[(i + Mathf.Abs(GetInstanceID())) % Shirts.Length], 0.7f);
-        FlMat skin = new FlMat(236, 190, 150, 0.7f), pants = new FlMat(50, 55, 80, 0.8f), hair = new FlMat(60, 40, 30, 0.9f);
-        b.Box(new Vector3(-0.1f, 0f, 0f), new Vector3(0.13f, 0.75f, 0.16f), pants);
-        b.Box(new Vector3(0.1f, 0f, 0f), new Vector3(0.13f, 0.75f, 0.16f), pants);
-        b.Cylinder(new Vector3(0f, 0.72f, 0f), new Vector3(0f, 1.3f, 0f), 0.22f, 0.2f, 10, shirt);
-        b.Sphere(new Vector3(0f, 1.5f, 0f), new Vector3(0.17f, 0.19f, 0.17f), 10, 7, skin);
-        b.Sphere(new Vector3(0f, 1.58f, -0.02f), new Vector3(0.18f, 0.12f, 0.18f), 10, 5, hair);
-        GameObject go = new GameObject("Walker" + i);
-        go.transform.SetParent(parent, false);
-        MeshRenderer r = FlEnv.Spawn("Body", go.transform, Keep(b.ToMesh("walker")), FlEnv.Lit, 0, true);
-        r.transform.localPosition = Vector3.zero;
-        go.transform.localScale = Vector3.zero;
-        go.SetActive(false);
-        return go.transform;
+        Vector3 p = new Vector3(w * 0.5f + 0.5f, 0.12f, d * 0.5f + 0.45f);
+        FlMeshBuilder b = new FlMeshBuilder(), r = new FlMeshBuilder(), g = new FlMeshBuilder();
+        FlMat pole = new FlMat(92, 96, 104, 0.45f, 0.4f), box = new FlMat(30, 32, 38, 0.6f);
+        b.Cylinder(p, p + Vector3.up * 1.5f, 0.07f, 0.06f, 10, pole);
+        b.Box(p + new Vector3(0f, 1.45f, 0f), new Vector3(0.36f, 0.78f, 0.28f), box);
+        r.Sphere(p + new Vector3(0f, 2.05f, 0f), new Vector3(0.14f, 0.14f, 0.19f), 12, 7, new FlMat(255, 52, 40, 0.3f, 0f, 0f, FlMat.Emissive));
+        g.Sphere(p + new Vector3(0f, 1.68f, 0f), new Vector3(0.14f, 0.14f, 0.19f), 12, 7, new FlMat(60, 235, 110, 0.3f, 0f, 0f, FlMat.Emissive));
+        FlEnv.Spawn("Signal", _visual, Keep(b.ToMesh("walk_signal")), FlEnv.Lit, 0, true).transform.localPosition = Vector3.zero;
+        _lampRed = FlEnv.Spawn("Red", _visual, Keep(r.ToMesh("walk_red")), FlEnv.Lit, 0, false);
+        _lampGreen = FlEnv.Spawn("Green", _visual, Keep(g.ToMesh("walk_green")), FlEnv.Lit, 0, false);
+        _lampRed.transform.localPosition = _lampGreen.transform.localPosition = Vector3.zero;
+        _lampGreen.enabled = false;
     }
 
     private void OnDestroy()
     {
-        for (int i = 0; i < _walkers.Count; i++) if (_walkers[i] != null) Destroy(_walkers[i].gameObject);
+        for (int i = 0; i < _walkers.Count; i++) if (_walkers[i].H.Root != null) Destroy(_walkers[i].H.Root.gameObject);
         if (_visual != null) Destroy(_visual.gameObject);
         for (int i = 0; i < _meshes.Count; i++) if (_meshes[i] != null) Destroy(_meshes[i]);
     }

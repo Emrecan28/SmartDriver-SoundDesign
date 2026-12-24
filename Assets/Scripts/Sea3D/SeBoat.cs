@@ -12,34 +12,34 @@ public struct SeSpec
     public float Thruster;
 
     /// <summary>Kayan (planing) kucuk surat tekneleri: tam gazda burun havaya kalkar.</summary>
-    public bool Planing => Id == "s_rookie" || Id == "s_coral" || Id == "s_lemon" || Id == "s_grape" || Id == "s_orca" || Id == "s_neon" || Id == "s_gold";
+    public bool Planing => Id == "s_rookie" || Id == "s_coral" || Id == "s_lemon" || Id == "s_grape" || Id == "s_orca" || Id == "s_neon";
     /// <summary>Buyuk gemiler (korna, buyuk dumen).</summary>
-    public bool Big => Id == "n_container" || Id == "n_carferry" || Id == "n_tug" || Id == "n_superyacht" || Id == "s_bulldog" || Id == "s_titan" || Id == "s_aurora" || Id == "s_empress";
+    public bool Big => Id == "n_container" || Id == "n_carferry" || Id == "n_tug" || Id == "n_superyacht" || Id == "s_bulldog" || Id == "s_titan" || Id == "s_aurora" || Id == "s_empress" || Id == "s_gold";
     public bool Sail => Id == "s_mistral";
 
     public static SeSpec For(string id)
     {
         switch (id)
         {
-            case "s_coral": return new SeSpec { Id = id, Name = "SPRINT", MaxKn = 38f, Accel = 3.0f, Handling = 1.05f };
-            case "s_lemon": return new SeSpec { Id = id, Name = "AXE", MaxKn = 42f, Accel = 3.2f, Handling = 1.1f };
-            case "s_grape": return new SeSpec { Id = id, Name = "MARLIN", MaxKn = 36f, Accel = 2.6f, Handling = 0.95f };
-            case "s_orca": return new SeSpec { Id = id, Name = "HAWK", MaxKn = 44f, Accel = 3.0f, Handling = 0.9f };
-            case "s_neon": return new SeSpec { Id = id, Name = "JETSTREAM", MaxKn = 60f, Accel = 4.5f, Handling = 1.2f };
-            case "s_bulldog": return new SeSpec { Id = id, Name = "BULLDOG", MaxKn = 30f, Accel = 3.4f, Handling = 1.2f };
-            case "s_mistral": return new SeSpec { Id = id, Name = "MISTRAL", MaxKn = 27f, Accel = 2.1f, Handling = 0.95f, HelmCap = 3.4f };
-            case "s_titan": return new SeSpec { Id = id, Name = "TITAN", MaxKn = 32f, Accel = 2.2f, Handling = 0.8f };
-            case "s_aurora": return new SeSpec { Id = id, Name = "AURORA", MaxKn = 36f, Accel = 2.3f, Handling = 0.85f };
-            case "s_empress": return new SeSpec { Id = id, Name = "EMPRESS", MaxKn = 38f, Accel = 2.5f, Handling = 0.85f };
+            case "s_coral": return new SeSpec { Id = id, Name = "BADEM", MaxKn = 38f, Accel = 3.0f, Handling = 1.05f };
+            case "s_lemon": return new SeSpec { Id = id, Name = "ZIPKIN", MaxKn = 42f, Accel = 3.2f, Handling = 1.1f };
+            case "s_grape": return new SeSpec { Id = id, Name = "LÜFER", MaxKn = 36f, Accel = 2.6f, Handling = 0.95f };
+            case "s_orca": return new SeSpec { Id = id, Name = "YAKAMOZ", MaxKn = 44f, Accel = 3.0f, Handling = 0.9f };
+            case "s_neon": return new SeSpec { Id = id, Name = "DELİ DALGA", MaxKn = 60f, Accel = 4.5f, Handling = 1.2f };
+            case "s_bulldog": return new SeSpec { Id = id, Name = "KOCA YUSUF", MaxKn = 30f, Accel = 3.4f, Handling = 1.2f };
+            case "s_mistral": return new SeSpec { Id = id, Name = "İMBAT", MaxKn = 27f, Accel = 2.1f, Handling = 0.95f, HelmCap = 3.4f };
+            case "s_titan": return new SeSpec { Id = id, Name = "BOĞAZİÇİ", MaxKn = 32f, Accel = 2.2f, Handling = 0.8f };
+            case "s_aurora": return new SeSpec { Id = id, Name = "MEHTAP", MaxKn = 36f, Accel = 2.3f, Handling = 0.85f };
+            case "s_empress": return new SeSpec { Id = id, Name = "PİRİ REİS", MaxKn = 38f, Accel = 2.5f, Handling = 0.85f };
             // kariyer gorev gemileri (gercek olcekli modeller)
             // buyuk gemiler: gercekte cok yavaslar (oyuncuyu sikar); hizlari ~1.7 kat, ivmeleri ~2 kat. Yine de agir hissettirir:
             // yavas hizlanir, genis doner.
-            case "n_carferry": return new SeSpec { Id = id, Name = "STRAIT STAR", MaxKn = 36f, Accel = 1.5f, Handling = 0.52f, Thruster = 1f };
-            case "n_container": return new SeSpec { Id = id, Name = "OCEAN TITAN", MaxKn = 36f, Accel = 1.3f, Handling = 0.46f, Thruster = 1f };
+            case "n_carferry": return new SeSpec { Id = id, Name = "SULTANAHMET", MaxKn = 36f, Accel = 1.5f, Handling = 0.52f, Thruster = 1f };
+            case "n_container": return new SeSpec { Id = id, Name = "MARMARA TRADER", MaxKn = 36f, Accel = 1.3f, Handling = 0.46f, Thruster = 1f };
             case "n_superyacht": return new SeSpec { Id = id, Name = "SAVARONA", MaxKn = 40f, Accel = 2.0f, Handling = 0.66f, Thruster = 1f };
             case "n_tug": return new SeSpec { Id = id, Name = "HARBOR TUG", MaxKn = 26f, Accel = 2.6f, Handling = 1.05f, Thruster = 1f };
-            case "s_gold": return new SeSpec { Id = id, Name = "FUTURA", MaxKn = 55f, Accel = 4.0f, Handling = 1.15f };
-            default: return new SeSpec { Id = "s_rookie", Name = "DOLCE", MaxKn = 34f, Accel = 2.6f, Handling = 1.0f };
+            case "s_gold": return new SeSpec { Id = id, Name = "HÜRREM", MaxKn = 48f, Accel = 3.4f, Handling = 1.0f };
+            default: return new SeSpec { Id = "s_rookie", Name = "NAZLI", MaxKn = 34f, Accel = 2.6f, Handling = 1.0f };
         }
     }
 }
@@ -436,8 +436,30 @@ public sealed class SeBoat : MonoBehaviour
     /// <summary>FLANK (tam yolun ustu) orani 0..1.</summary>
     public float Flank => Throttle > 1f ? Mathf.Clamp01((Throttle - 1f) / (SeInput.MaxThr - 1f)) : 0f;
 
+    // ------------------------------------------------------------------ motor isisi (asinma)
+    /// <summary>
+    /// 0..1. Gaz %80'in ustundeyken (tam yol / FLANK, dalgali denizde daha hizli) motor isinir; asagidayken soguyur.
+    /// 1'e ulasinca motor kendini korumaya alir: guc %45'e duser, %35'e soguyunca normale doner.
+    /// Gercekte de gemiler surekli tam guc gitmez (servis hizi ~%85); tam yol motoru asindirir.
+    /// </summary>
+    public float EngineHeat { get; private set; }
+    public bool Overheated { get; private set; }
+    public System.Action<bool> OnOverheat;
+
+    private void Heat(float dt)
+    {
+        float load = Mathf.Clamp01((Mathf.Abs(Throttle) - 0.8f) / 0.2f) + Flank * 0.8f;
+        float sea = Mathf.Clamp01(WaveHeight / 1.2f);
+        if (load > 0f && !Frozen) EngineHeat += dt * load * (0.017f + 0.022f * sea) * (Spec.Big ? 0.8f : 1f);
+        else EngineHeat -= dt * (Mathf.Abs(Throttle) < 0.5f ? 0.06f : 0.03f);
+        EngineHeat = Mathf.Clamp01(EngineHeat);
+        if (!Overheated && EngineHeat >= 1f) { Overheated = true; OnOverheat?.Invoke(true); }
+        else if (Overheated && EngineHeat <= 0.35f) { Overheated = false; OnOverheat?.Invoke(false); }
+    }
+
     private void Step(float dt)
     {
+        Heat(dt);
         float vmax = Spec.MaxKn / Kn;
         float yaw0 = Yaw;
         float aMax = Spec.Accel * 0.8f;                  // gemi ataleti: hiz daha yavas toplanir
@@ -445,7 +467,8 @@ public sealed class SeBoat : MonoBehaviour
         float fr = Mathf.Abs(U) / Mathf.Sqrt(9.81f * L);
         float hump = 1f + 0.9f * Mathf.Exp(-Mathf.Pow((fr - 0.42f) / 0.16f, 2f));
         float k2 = aMax / (vmax * vmax);
-        float thr = Throttle > 1f ? Throttle * Throttle : Throttle;        // FLANK (1.25): azami hiz %25 fazla
+        float thrIn = Overheated && Throttle > 0.45f ? 0.45f : Throttle;   // asiri isinma: motor korumada
+        float thr = thrIn > 1f ? thrIn * thrIn : thrIn;                    // FLANK (1.25): azami hiz %25 fazla
         float thrust = thr >= 0f ? thr * aMax : thr * aMax * 0.55f;
         float uDot = thrust - k2 * U * Mathf.Abs(U) * hump - 0.06f * U - ExtraDrag * U;
         U += uDot * dt;
@@ -736,8 +759,8 @@ public sealed class SeFunnel : MonoBehaviour
             case "n_container": r = 1.3f; return new[] { new Vector3(0f, 14.7f, -27.5f) };
             case "n_carferry": r = 0.8f; return new[] { new Vector3(-3.5f, 9.2f, -27f), new Vector3(3.5f, 9.2f, -27f) };
             case "n_tug": r = 0.3f; return new[] { new Vector3(-1.1f, 6.6f, -1.5f), new Vector3(1.1f, 6.6f, -1.5f) };
-            case "s_bulldog": r = 0.22f; return new[] { new Vector3(-0.7f, 4.3f, -0.9f), new Vector3(0.7f, 4.3f, -0.9f) };
-            case "s_titan": r = 0.3f; return new[] { new Vector3(0f, 3.9f, -7f) };
+            case "s_bulldog": r = 0.22f; return new[] { new Vector3(-0.85f, 4.05f, -0.8f), new Vector3(0.85f, 4.05f, -0.8f) };
+            case "s_titan": r = 0.3f; return new[] { new Vector3(0f, 3.85f, -6.55f) };
             default: return null;
         }
     }

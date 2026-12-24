@@ -33,6 +33,9 @@ public sealed class MobileBackButton : MonoBehaviour
 
     private static void HandleBack()
     {
+        // can / devam / magaza pencereleri en ustte durur: once onlar
+        if (OfferPanel.HandleBack()) return;
+
         // ayarlar paneli aciksa once onu kapat (alt sayfadaysa ana sayfaya don)
         if (SettingsPanel.IsOpen)
         {
@@ -61,6 +64,13 @@ public sealed class MobileBackButton : MonoBehaviour
         if (SeGame.Instance != null)
         {
             SeGame.Instance.HandleBack();
+            return;
+        }
+
+        // taksi modu
+        if (TaxiGame.Instance != null)
+        {
+            TaxiGame.Instance.HandleBack();
             return;
         }
 

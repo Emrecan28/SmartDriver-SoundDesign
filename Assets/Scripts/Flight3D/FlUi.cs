@@ -18,7 +18,7 @@ public static class FlUiKit
     public static readonly Color Green = new Color(0.35f, 1f, 0.55f, 1f);
     public static readonly Color Amber = new Color(1f, 0.74f, 0.2f, 1f);
     public static readonly Color Red = new Color(1f, 0.25f, 0.2f, 1f);
-    public static readonly Color Magenta = new Color(1f, 0.4f, 0.95f, 1f);
+    public static readonly Color Target = new Color(1f, 0.62f, 0.16f, 1f);
 
     public static Canvas MakeCanvas(GameObject go, int order)
     {
@@ -121,7 +121,7 @@ public sealed class FlInput : MonoBehaviour
     public Vector2 CamDrag;              // kamera dondurme (birim / kare)
     public bool CamTouching;
 
-    public event Action FlapsUp, FlapsDown, GearToggle, CameraNext, PauseRequest;
+    public event Action FlapsUp, FlapsDown, GearToggle, CameraNext, PauseRequest, TakeOff;
 
     public RectTransform Root { get; private set; }
     private RectTransform _stickBase, _stickKnob, _throttleTrack, _throttleHandle;
@@ -180,7 +180,8 @@ public sealed class FlInput : MonoBehaviour
     /// </summary>
     public static bool InvertPitch
     {
-        get => PlayerPrefs.GetInt("fl_stick_arcade", 0) == 1;
+        // secilmediyse: KOLAY'da parmak yonu (yukari = tirman), digerlerinde pilot ayari
+        get => PlayerPrefs.GetInt("fl_stick_arcade", FlightGame3D.SavedAssist == FlAssist.Easy ? 1 : 0) == 1;
         set { PlayerPrefs.SetInt("fl_stick_arcade", value ? 1 : 0); PlayerPrefs.Save(); }
     }
 
@@ -219,7 +220,7 @@ public sealed class FlInput : MonoBehaviour
 
         // joystick bolgesi (sol yarim, alt %75)
         Image zone = FlUiKit.Box(Root, "StickZone", new Color(0, 0, 0, 0), true);
-        RectTransform zr = zone.rectTransform;
+        RectTransform zr = _zone = zone.rectTransform;
         zr.anchorMin = new Vector2(0f, 0f); zr.anchorMax = new Vector2(0.45f, 0.75f);
         zr.offsetMin = zr.offsetMax = Vector2.zero;
         FlTouch zt = zone.gameObject.AddComponent<FlTouch>();
@@ -268,6 +269,7 @@ public sealed class FlInput : MonoBehaviour
         zt.Up = e => { _stickHeld = false; _stickVec = Vector2.zero; CamTouching = false; };
 
         // hedef modu: turuncu nisan halkasi (gidilecek yon) + beyaz ucak isareti (burnun baktigi yer)
+        BuildSimple();
         _aimRet = Reticle("AimReticle", new Color(1f, 0.72f, 0.2f, 0.95f), 34f, 11f);
         _noseMark = Reticle("NoseMark", new Color(1f, 1f, 1f, 0.8f), 18f, 0f);
 
@@ -330,7 +332,7 @@ public sealed class FlInput : MonoBehaviour
         // ust sag: kamera + duraklat (centik payi ile)
         _st = UIKit.SafeTop(Root);
         SmallButton("CAM", Vector2.zero, new Vector2(50f, 34f), () => CameraNext?.Invoke(), out Image camImg);
-        UIKit.Place(camImg.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(50f, 34f), new Vector2(-56f, -9f - _st));
+        UIKit.Place(camImg.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(64f, 34f), new Vector2(-56f, -9f - _st));
         Button pause = UIKit.IconButton(Root, "ui_btn_pause", 40f, () => PauseRequest?.Invoke());
         UIKit.Place((RectTransform)pause.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(40f, 40f), new Vector2(-8f, -6f - _st));
     }
@@ -340,13 +342,108 @@ public sealed class FlInput : MonoBehaviour
 
     // ------------------------------------------------------------------ gorev butonlari
 
+    private bool _wantGear = true, _wantThr = true, _wantBrake = true, _simple, _side;
+    private RectTransform _zone;
+    private Image _fastImg, _slowImg;
+    private TextMeshProUGUI _fastText, _slowText;
+    private Button _goBtn;
+    private readonly System.Collections.Generic.List<RectTransform> _actions = new System.Collections.Generic.List<RectTransform>();
+    /// <summary>Tek parmak duzeni: basili tutulan hiz butonlari.</summary>
+    public bool FastHeld { get; private set; }
+    public bool SlowHeld { get; private set; }
+
     /// <summary>Gorev turune gore takim / flap butonlari, gaz kolu ve fren gosterilir / gizlenir.</summary>
     public void SetFlightButtons(bool gearFlaps, bool throttle, bool brake)
     {
-        if (_gearImg != null) _gearImg.gameObject.SetActive(gearFlaps);
-        if (_flapImg != null) _flapImg.gameObject.SetActive(gearFlaps);
-        if (_throttleTrack != null) _throttleTrack.gameObject.SetActive(throttle);
-        if (_brakeImg != null) _brakeImg.gameObject.SetActive(brake);
+        _wantGear = gearFlaps; _wantThr = throttle; _wantBrake = brake;
+        ApplyButtons();
+    }
+
+    private void ApplyButtons()
+    {
+        if (_gearImg != null) _gearImg.gameObject.SetActive(_wantGear && !_simple);
+        if (_flapImg != null) _flapImg.gameObject.SetActive(_wantGear && !_simple);
+        if (_throttleTrack != null) _throttleTrack.gameObject.SetActive(_wantThr && !_simple);
+        if (_brakeImg != null) _brakeImg.gameObject.SetActive(_wantBrake && !_simple);
+        if (_fastImg != null) _fastImg.gameObject.SetActive(_simple && _wantThr);
+        if (_slowImg != null) _slowImg.gameObject.SetActive(_simple && _wantThr);
+        if (_simple) PlaceSpeed();
+    }
+
+    /// <summary>KOLAY: ekranin her yerinden surulur; gaz kolu, takim ve flap yerine iki buyuk hiz butonu.</summary>
+    public void SetSimple(bool on)
+    {
+        if (_simple == on) return;
+        _simple = on;
+        if (_zone != null) _zone.anchorMax = on ? new Vector2(1f, 0.78f) : new Vector2(0.45f, 0.75f);
+        FastHeld = SlowHeld = false;
+        ApplyButtons();
+    }
+
+    public void ShowGo(bool on)
+    {
+        if (_goBtn != null && _goBtn.gameObject.activeSelf != on) _goBtn.gameObject.SetActive(on);
+    }
+
+    /// <summary>Yerde "SLOW" yerine "BRAKE" yazar.</summary>
+    public void SetSpeedLabels(bool ground)
+    {
+        string s = Loc.T(ground ? "BRAKE" : "SLOW");
+        if (_slowText != null && _slowText.text != s) _slowText.text = s;
+    }
+
+    private void BuildSimple()
+    {
+        _fastText = SpeedButton("FAST", new Color(0.16f, 0.62f, 0.95f, 0.82f), true, v => FastHeld = v, out _fastImg);
+        _slowText = SpeedButton("SLOW", new Color(0.06f, 0.12f, 0.22f, 0.66f), false, v => SlowHeld = v, out _slowImg);
+        _goBtn = UIKit.PillButton(Root, "ui_btn_green", "TAKE OFF", new Vector2(212f, 62f), 24f, () => TakeOff?.Invoke(), null, false);
+        UIKit.Place((RectTransform)_goBtn.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(212f, 62f), new Vector2(0f, 236f + _sb));
+        _goBtn.gameObject.SetActive(false);
+        PlaceSpeed();
+        ApplyButtons();
+    }
+
+    private TextMeshProUGUI SpeedButton(string label, Color c, bool up, Action<bool> held, out Image img)
+    {
+        Vector2 mid = new Vector2(0.5f, 0.5f);
+        TextMeshProUGUI t = HoldButton(label, Vector2.zero, new Vector2(86f, 86f), held, out img);
+        img.color = c;
+        t.enableAutoSizing = true; t.fontSizeMin = 9f; t.fontSizeMax = 15f;
+        UIKit.Place(t.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(70f, 20f), new Vector2(0f, 9f));
+        for (int i = 0; i < 2; i++)
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Image b = FlUiKit.Round(img.rectTransform, "Chev", new Color(1f, 1f, 1f, i == 0 ? 0.6f : 1f));
+                UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.62f), mid, new Vector2(20f, 6f), new Vector2(s * 6.6f, (i - 0.5f) * 13f * (up ? 1f : -1f)));
+                b.rectTransform.localRotation = Quaternion.Euler(0f, 0f, s * (up ? -36f : 36f));
+            }
+        return t;
+    }
+
+    /// <summary>Gorev butonu (ates, yuk birak) varsa ana yer onundur; hiz butonlari onun soluna, kucuk.</summary>
+    private void PlaceSpeed()
+    {
+        Vector2 br = new Vector2(1f, 0f), mid = new Vector2(0.5f, 0.5f);
+        float k = _side ? 0.72f : 1f, x = _side ? -152f : -60f;
+        UIKit.Place(_slowImg.rectTransform, br, mid, new Vector2(86f, 86f), new Vector2(x, (_side ? 52f : 64f) + _sb));
+        UIKit.Place(_fastImg.rectTransform, br, mid, new Vector2(86f, 86f), new Vector2(x, (_side ? 124f : 160f) + _sb));
+        _slowImg.rectTransform.localScale = _fastImg.rectTransform.localScale = Vector3.one * k;
+    }
+
+    /// <summary>Kolay duzende gorev butonlari sag altta, basparmagin altinda buyuk durur.</summary>
+    private void PlaceActions()
+    {
+        bool side = false;
+        int n = 0;
+        foreach (RectTransform a in _actions)
+        {
+            if (a == null || !a.gameObject.activeSelf) continue;
+            side = true;
+            float s = n == 0 ? 96f : 74f, y = n == 0 ? 66f : 74f + n * 84f;
+            UIKit.Place(a, new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(s, n == 0 ? s : 70f), new Vector2(-62f, y + _sb));
+            n++;
+        }
+        if (side != _side) { _side = side; PlaceSpeed(); }
     }
 
     /// <summary>Gorev butonu (sag alt koseye gore konum; alt guvenli bosluk eklenir).</summary>
@@ -355,7 +452,8 @@ public sealed class FlInput : MonoBehaviour
         text = SmallButton(label, posFromBottomRight + new Vector2(0f, _sb), size, click, out Image img);
         text.enableAutoSizing = true;
         text.fontSizeMin = 7f;
-        text.fontSizeMax = 12f;
+        text.fontSizeMax = 14f;
+        _actions.Add(img.rectTransform);
         return img;
     }
 
@@ -365,7 +463,8 @@ public sealed class FlInput : MonoBehaviour
         text = HoldButton(label, posFromBottomRight + new Vector2(0f, _sb), size, held, out Image img);
         text.enableAutoSizing = true;
         text.fontSizeMin = 7f;
-        text.fontSizeMax = 13f;
+        text.fontSizeMax = 16f;
+        _actions.Add(img.rectTransform);
         return img;
     }
 
@@ -409,6 +508,15 @@ public sealed class FlInput : MonoBehaviour
     /// <summary>Gostergeler (flap / takim / fren / ters itki) - FlightGame3D her kare cagirir.</summary>
     public void ShowState(string flaps, bool gearDown, float gearPos, bool brake, bool reverse, bool showRev, float n1)
     {
+        if (_simple)
+        {
+            PlaceActions();
+            float f = FastHeld ? 1.08f : 1f, s = SlowHeld || brake ? 1.08f : 1f, k = _side ? 0.72f : 1f;
+            _fastImg.rectTransform.localScale = Vector3.Lerp(_fastImg.rectTransform.localScale, Vector3.one * f * k, 0.3f);
+            _slowImg.rectTransform.localScale = Vector3.Lerp(_slowImg.rectTransform.localScale, Vector3.one * (SlowHeld ? 1.08f : 1f) * k, 0.3f);
+            _slowImg.color = brake && s > 1f ? new Color(0.85f, 0.25f, 0.1f, 0.8f) : new Color(0.06f, 0.12f, 0.22f, 0.66f);
+            return;
+        }
         _flapName = flaps;
         _flapText.text = "FLAPS\n" + flaps;
         bool moving = gearPos > 0.02f && gearPos < 0.98f;
@@ -487,6 +595,9 @@ public sealed class FlInput : MonoBehaviour
         // gorseller: egim modunda kol sabit durur ve egimi gosterir; hedef modunda gizli
         bool aim = AimActive, tilt = TiltActive;
         _stickBase.gameObject.SetActive(!aim);
+        // kolay: kumanda parmagin oldugu yere gelir, birakinca yerine doner
+        Vector2 home = _simple && _stickHeld && !tilt ? new Vector2(Mathf.Clamp(_stickOrigin.x, 80f, Root.rect.width - 80f), Mathf.Max(80f, _stickOrigin.y)) : _stickHome;
+        _stickBase.anchoredPosition = Vector2.Lerp(_stickBase.anchoredPosition, home, 1f - Mathf.Exp(-dt * 22f));
         Vector2 kv = tilt ? Vector2.ClampMagnitude(_tiltVec, 1f) : _stickS;
         // yoke: yatay = cevirme (yatis), dikey = itme / cekme (cekince asagi iner ve buyur: pilota yaklasir)
         _stickKnob.anchoredPosition = new Vector2(0f, 6f + kv.y * 16f);
@@ -740,6 +851,21 @@ public sealed class FlHud : MonoBehaviour
     private Image _spdBox, _altBox, _adiBox;
     /// <summary>Savas ucagi gorevlerinde Mach sayisi hiz kutusunun altinda gosterilir.</summary>
     public bool ShowMach;
+    private bool _simple;
+    private Image _bigBox;
+    /// <summary>KOLAY: ufuk gostergesi yok, birimler km/s ve metre, yazilar daha iri.</summary>
+    public bool Simple
+    {
+        get => _simple;
+        set
+        {
+            if (_simple == value) return;
+            _simple = value;
+            _adiBox.rectTransform.localScale = value ? Vector3.zero : Vector3.one * 0.8f;
+            _spdLbl.text = value ? Loc.T("KM/H") : "KT  IAS";
+            _spdLbl.fontSize = _vs.fontSize = value ? 12f : 10f;
+        }
+    }
     private RectTransform _adi, _horizon, _bankPtr, _marker, _markerArrow;
     private TextMeshProUGUI _markerText;
     private Image _fade;
@@ -790,7 +916,7 @@ public sealed class FlHud : MonoBehaviour
         // --- ust orta: ufuk gostergesi (ADI)
         Image adiBg = FlUiKit.Round(Root, "AdiFrame", new Color(0f, 0f, 0f, 0.5f));
         _adiBox = adiBg;
-        FlUiKit.Place(adiBg, new Vector2(0.5f, 1f), new Vector2(92f, 92f), new Vector2(0f, -48f - st));
+        FlUiKit.Place(adiBg, new Vector2(0.5f, 1f), new Vector2(92f, 92f), new Vector2(0f, -35f - st));
         adiBg.rectTransform.localScale = Vector3.one * 0.8f;     // dikey ekranda daha kucuk
         RectTransform mask = UIKit.NewRect("Mask", adiBg.rectTransform);
         UIKit.Place(mask, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(84f, 84f), Vector2.zero);
@@ -833,33 +959,38 @@ public sealed class FlHud : MonoBehaviour
         FlUiKit.Place(_warn, new Vector2(0.5f, 0.5f), new Vector2(344f, 30f), new Vector2(0f, 14f));
         _callout = FlUiKit.Text(Root, "", 30f, FlUiKit.Amber);
         FlUiKit.Place(_callout, new Vector2(0.5f, 0.5f), new Vector2(300f, 40f), new Vector2(0f, -26f));
+        _bigBox = FlUiKit.Round(Root, "BigBox", new Color(0.03f, 0.06f, 0.12f, 0f));
+        FlUiKit.Place(_bigBox, new Vector2(0.5f, 0.5f), new Vector2(340f, 118f), new Vector2(0f, 84f));
         _big = FlUiKit.Text(Root, "", 34f, Color.white);
         _big.enableAutoSizing = true;           // uzun (or. Turkce) baslik iki satira bolunup alt yaziya binmesin
-        _big.fontSizeMax = 34f;
+        _big.fontSizeMax = 28f;
         _big.fontSizeMin = 18f;
         _big.textWrappingMode = TextWrappingModes.NoWrap;
-        FlUiKit.Place(_big, new Vector2(0.5f, 0.5f), new Vector2(344f, 46f), new Vector2(0f, 96f));
-        _sub = FlUiKit.Text(Root, "", 13f, new Color(1f, 0.9f, 0.6f, 1f));
-        FlUiKit.Place(_sub, new Vector2(0.5f, 0.5f), new Vector2(344f, 40f), new Vector2(0f, 58f));
+        FlUiKit.Place(_big, new Vector2(0.5f, 0.5f), new Vector2(312f, 36f), new Vector2(0f, 120f));
+        _sub = FlUiKit.Text(Root, "", 14f, new Color(1f, 0.93f, 0.7f, 1f));
+        _sub.enableAutoSizing = true; _sub.fontSizeMin = 11f; _sub.fontSizeMax = 14f;
+        FlUiKit.Place(_sub, new Vector2(0.5f, 0.5f), new Vector2(312f, 60f), new Vector2(0f, 65f));
         _toast = FlUiKit.Text(Root, "", 15f, Color.white);
         FlUiKit.Place(_toast, new Vector2(0.5f, 0.5f), new Vector2(344f, 22f), new Vector2(0f, -64f));
         Image objBg = FlUiKit.Round(Root, "ObjBg", FlUiKit.Panel);
-        FlUiKit.Place(objBg, new Vector2(0.5f, 1f), new Vector2(344f, 28f), new Vector2(0f, -132f - st));
-        _objective = FlUiKit.Text(objBg.rectTransform, "", 12f, Color.white);
+        FlUiKit.Place(objBg, new Vector2(0.5f, 1f), new Vector2(344f, 32f), new Vector2(0f, -114f - st));
+        _objective = FlUiKit.Text(objBg.rectTransform, "", 14f, Color.white);
         UIKit.Stretch(_objective.rectTransform);
+        _objective.enableAutoSizing = true; _objective.fontSizeMin = 9f; _objective.fontSizeMax = 14f;
+        _objective.margin = new Vector4(8f, 2f, 8f, 2f);
 
         // --- hedef isaretcisi
         _marker = UIKit.NewRect("Marker", Root);
         UIKit.Place(_marker, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(30f, 30f), Vector2.zero);
-        Image mk = FlUiKit.Box(_marker, "Diamond", FlUiKit.Magenta);
+        Image mk = FlUiKit.Box(_marker, "Diamond", FlUiKit.Target);
         UIKit.Place(mk.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(14f, 14f), Vector2.zero);
         mk.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
         _markerArrow = UIKit.NewRect("Arrow", _marker);
         UIKit.Place(_markerArrow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(4f, 40f), Vector2.zero);
-        Image ar = FlUiKit.Box(_markerArrow, "Tip", FlUiKit.Magenta);
+        Image ar = FlUiKit.Box(_markerArrow, "Tip", FlUiKit.Target);
         UIKit.Place(ar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(10f, 10f), Vector2.zero);
         ar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        _markerText = FlUiKit.Text(_marker, "", 10f, FlUiKit.Magenta);
+        _markerText = FlUiKit.Text(_marker, "", 13f, Color.white);
         UIKit.Place(_markerText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(120f, 14f), new Vector2(0f, -4f));
         _marker.gameObject.SetActive(false);
 
@@ -884,6 +1015,7 @@ public sealed class FlHud : MonoBehaviour
             _bigT -= dt;
             float a = Mathf.Clamp01(_bigT / 0.5f);
             _big.alpha = a; _sub.alpha = a;
+            _bigBox.color = new Color(0.03f, 0.06f, 0.12f, string.IsNullOrEmpty(_sub.text) ? 0f : a * 0.5f);
             if (_bigT <= 0f) { _big.text = ""; _sub.text = ""; }
         }
         if (_calloutT > 0f) { _calloutT -= dt; _callout.alpha = Mathf.Clamp01(_calloutT / 0.3f); if (_calloutT <= 0f) _callout.text = ""; }
@@ -892,18 +1024,20 @@ public sealed class FlHud : MonoBehaviour
     // ------------------------------------------------------------------ API
     public void SetFlight(FlAircraft a)
     {
-        int ias = Mathf.RoundToInt(a.Ias);
+        int ias = Mathf.RoundToInt(_simple ? a.Ias * 1.852f / 5f : a.Ias) * (_simple ? 5 : 1);
         _spd.text = ias.ToString();
         _spd.color = a.Stalling ? FlUiKit.Red : (a.Ias > a.Frame.Vmo ? FlUiKit.Red : Color.white);
         _gs.text = "GS " + Mathf.RoundToInt(new Vector2(a.Velocity.x, a.Velocity.z).magnitude * FlAircraft.Kt) + "   M" + a.Mach.ToString("0.00");
         float altFt = a.transform.position.y * FlAircraft.Ft;
-        _alt.text = Mathf.RoundToInt(altFt / 10f) * 10 + "";
+        _alt.text = _simple ? Mathf.RoundToInt(Mathf.Max(0f, a.RadioAlt)).ToString() : Mathf.RoundToInt(altFt / 10f) * 10 + "";
         int vs = Mathf.RoundToInt(a.VerticalSpeed * 196.85f / 50f) * 50;
-        _vs.text = (vs > 0 ? "+" : "") + Mathf.Abs(vs) + " FPM   FT";
+        _vs.text = _simple ? Loc.T("METERS") : (vs > 0 ? "+" : "") + Mathf.Abs(vs) + " FPM   FT";
         _vs.color = vs < -1200 && a.RadioAlt < 300f ? FlUiKit.Red : FlUiKit.Cyan;
         _hdg.text = "HDG " + Mathf.RoundToInt(a.Heading).ToString("000");
-        if (_gs.gameObject.activeSelf != ShowMach) { _gs.gameObject.SetActive(ShowMach); _gs.fontSize = 14f; }
-        if (ShowMach)
+        bool gs = ShowMach && !_simple;
+        if (_gs.gameObject.activeSelf != gs) { _gs.gameObject.SetActive(gs); _gs.fontSize = 14f; }
+        if (_simple) _spdLbl.text = ShowMach && a.Mach >= 0.8f ? "MACH " + a.Mach.ToString("0.0") : Loc.T("KM/H");
+        if (gs)
         {
             _gs.text = "MACH " + a.Mach.ToString("0.00");
             _gs.color = a.Mach >= 1f ? FlUiKit.Amber : Color.white;
@@ -929,7 +1063,7 @@ public sealed class FlHud : MonoBehaviour
     {
         _spd.text = Mathf.RoundToInt(Mathf.Abs(kmh)).ToString();
         _spd.color = Color.white;
-        _spdLbl.text = "KM/H";
+        _spdLbl.text = Loc.T("KM/H");
     }
     public void SetObjective(string s) => _objective.text = s;
     public void SetWarning(string s, Color c)

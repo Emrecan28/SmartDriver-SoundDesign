@@ -1784,16 +1784,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 70c12004735b914468331e41b296da82, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UIAudioManager
-  clickClip: {fileID: 8300000, guid: 43e8748ba62fddc48b3251c7af28deba, type: 3}
   clickVolume: 1
-  crashClip: {fileID: 8300000, guid: 27fa063c1f8d6394dbf26982a0ba900b, type: 3}
   crashVolume: 1
   bumpVolume: 0.3
-  loseClip: {fileID: 8300000, guid: 00629ff8e94cde4428809ee1d53b402b, type: 3}
   loseVolume: 1
-  winClip: {fileID: 8300000, guid: 97f7d44bbb2097549a44a19651b9c1e8, type: 3}
   winVolume: 1
-  hornClip: {fileID: 8300000, guid: 666c2105ffe4d7a4986662b2ac4e9a7d, type: 3}
   hornVolume: 1
   engineStartClip: {fileID: 0}
   engineStartVolume: 1
@@ -3711,7 +3706,7 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: cd470c4a69dd8294ab637274eb11ded3, type: 3}
+  m_Resource: {fileID: 8300000, guid: 29a7c20d761c790b81ef396043131ab4, type: 3}
   m_PlayOnAwake: 1
   m_Volume: 0.5
   m_Pitch: 1

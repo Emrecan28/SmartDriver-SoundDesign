@@ -88,6 +88,8 @@ public sealed class FlCombat : MonoBehaviour
     private readonly List<Puff> _puffs = new List<Puff>();
     private readonly List<Puff> _flares = new List<Puff>();
     private Mesh _tracerMesh, _missileMesh, _puffMesh, _flareMesh, _flameMesh, _droneMesh;
+    private Material _banditMat;
+    private readonly List<FlPlaneRig> _banditRigs = new List<FlPlaneRig>();
     private float _fireT, _flareCd, _time;
     private Target _cand;
     private float _lockT;
@@ -179,51 +181,17 @@ public sealed class FlCombat : MonoBehaviour
 
     private static void BuildClips()
     {
-        const int rate = 44100;
-        if (_gunClip == null)
-        {
-            int n = (int)(rate * 0.07f);
-            float[] d = new float[n];
-            uint rng = 99991u;
-            float lp = 0f;
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)rate;
-                rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
-                float nz = (rng & 0xFFFF) / 32768f - 1f;
-                lp += (nz - lp) * 0.25f;
-                d[i] = (lp * 1.6f + Mathf.Sin(t * 6.2831853f * 95f) * 0.5f) * Mathf.Exp(-t * 55f);
-            }
-            _gunClip = AudioClip.Create("gun", n, 1, rate, false);
-            _gunClip.SetData(d, 0);
-        }
-        if (_toneClip == null)
-        {
-            int n = rate / 10;   // 0.1 sn: 900 Hz tam devir sayisi (90)
-            float[] d = new float[n];
-            for (int i = 0; i < n; i++) d[i] = Mathf.Sin(i / (float)rate * 6.2831853f * 900f) * 0.35f;
-            _toneClip = AudioClip.Create("lock_tone", n, 1, rate, false);
-            _toneClip.SetData(d, 0);
-        }
-        if (_warnClip == null)
-        {
-            int n = (int)(rate * 0.22f);
-            float[] d = new float[n];
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)rate;
-                float f = t < 0.11f ? 1250f : 950f;
-                d[i] = Mathf.Sign(Mathf.Sin(t * 6.2831853f * f)) * 0.22f * Mathf.Clamp01((0.22f - t) / 0.02f);
-            }
-            _warnClip = AudioClip.Create("missile_warn", n, 1, rate, false);
-            _warnClip.SetData(d, 0);
-        }
+        _gunClip = Sfx.GunClip;
+        _toneClip = Sfx.LockTone;
+        _warnClip = Sfx.MissileWarn;
     }
 
     private void OnDestroy()
     {
         foreach (Mesh m in new[] { _tracerMesh, _missileMesh, _puffMesh, _flareMesh, _flameMesh, _droneMesh })
             if (m != null) Destroy(m);
+        foreach (FlPlaneRig r in _banditRigs) r.Dispose();
+        if (_banditMat != null) Destroy(_banditMat);
     }
 
     // ------------------------------------------------------------------ hedef ekleme
@@ -247,14 +215,17 @@ public sealed class FlCombat : MonoBehaviour
     {
         GameObject go = new GameObject("Bandit");
         go.transform.SetParent(_root, false);
-        FlModel body = FlModel.Load("Flight/Models/p_falcon_body", true);
+        FlModel body = FlModel.Load("Flight/Models/p_falcon", false);
         if (body != null)
         {
-            GameObject vis = new GameObject("Model");
-            vis.transform.SetParent(go.transform, false);
-            vis.transform.localPosition = new Vector3(0f, -2.6f, 0f) * 0.55f;
-            vis.transform.localScale = Vector3.one * 13f * 0.55f;
-            FlEnv.Spawn("Body", vis.transform, body.Mesh, FlEnv.NewModelMaterial(body), 3);
+            if (_banditMat == null)
+            {
+                // ayni ucak, koyu "dusman" rengi; takim ustten bakista gorunmez (govde modeli tek parca)
+                _banditMat = FlEnv.NewModelMaterial(body);
+                _banditMat.SetColor("_Tint", new Color(0.62f, 0.5f, 0.46f));
+            }
+            _banditRigs.Add(new FlPlaneRig(go.transform, body, _banditMat, 3));
+            _banditRigs[_banditRigs.Count - 1].Update(1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
         }
         else
         {
@@ -262,7 +233,7 @@ public sealed class FlCombat : MonoBehaviour
             d.transform.localScale = Vector3.one * 2.4f;
         }
         MeshRenderer fl = FlEnv.Spawn("Flame", go.transform, _flameMesh, FlEnv.Lit, 4, false);
-        fl.transform.localPosition = new Vector3(0f, 0f, -9.5f);
+        fl.transform.localPosition = new Vector3(0f, body != null && body.Spec != null ? body.Spec.Engine.y : 0f, body != null && body.Spec != null ? body.Spec.Engine.z - 0.4f : -9.5f);
         fl.transform.localScale = new Vector3(1.2f, 1.2f, 3.5f);
         go.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd));
         Target t = new Target
@@ -280,8 +251,8 @@ public sealed class FlCombat : MonoBehaviour
     {
         if (_p == null || _p.Crashed) return;
         Target tg = Locked;
-        if (tg == null) { OnMessage?.Invoke("NO LOCK - keep the target in the circle", FlUiKit.Amber); return; }
-        if (MissilesLeft <= 0) { OnMessage?.Invoke("NO MISSILES LEFT - USE GUNS", FlUiKit.Amber); return; }
+        if (tg == null) { OnMessage?.Invoke("NO LOCK, keep the target in the circle", FlUiKit.Amber); return; }
+        if (MissilesLeft <= 0) { OnMessage?.Invoke("NO MISSILES LEFT, USE GUNS", FlUiKit.Amber); return; }
         MissilesLeft--;
         Missile m = NewMissile(_p.transform.TransformPoint(new Vector3(0f, -1.2f, 1f)), _p.Velocity + _p.transform.forward * 15f - _p.transform.up * 6f, false);
         m.Tgt = tg;
@@ -461,7 +432,7 @@ public sealed class FlCombat : MonoBehaviour
     {
         Vector3 fwd = _p.transform.forward;
         if (Pro) return fwd;
-        float cone = Easy ? 4.5f : 2.2f;
+        float cone = Easy ? 9f : 2.2f;
         Target best = null;
         float bestA = cone;
         Vector3 bestDir = fwd;
@@ -492,13 +463,13 @@ public sealed class FlCombat : MonoBehaviour
             Bullet b = _bullets[i];
             b.Life -= dt;
             Vector3 a = b.Pos;
-            b.Vel += Vector3.down * 9.81f * dt;
+            if (!Easy) b.Vel += Vector3.down * 9.81f * dt;
             b.Pos += b.Vel * dt;
             bool hit = false;
             foreach (Target t in Targets)
             {
                 if (!t.Alive) continue;
-                float r = t.Radius * (Easy ? 1.6f : Pro ? 1f : 1.25f);
+                float r = t.Radius * (Easy ? 2.8f : Pro ? 1f : 1.25f);
                 if (SegSphere(a, b.Pos, t.T.position, r))
                 {
                     hit = true;
@@ -566,7 +537,7 @@ public sealed class FlCombat : MonoBehaviour
                 m.DecoyPos = m.Tgt.T.position - m.Tgt.Vel.normalized * 50f + Vector3.down * 20f;
                 SpawnFlares(m.Tgt.T.position, m.Tgt.Vel, m.Tgt.T);
                 m.Life = m.Age + 1.5f;
-                OnMessage?.Invoke("BANDIT FLARED - MISSED", FlUiKit.Amber);
+                OnMessage?.Invoke("BANDIT FLARED, MISSED", FlUiKit.Amber);
             }
             if (m.Decoyed) { tgtPos = m.DecoyPos; tgtVel = Vector3.zero; }
             else if (m.Enemy) { tgtPos = _p.transform.position; tgtVel = _p.Velocity; hasTgt = !_p.Crashed; }
@@ -590,6 +561,9 @@ public sealed class FlCombat : MonoBehaviour
             m.T.SetPositionAndRotation(m.Pos, Quaternion.LookRotation(dir));
             m.Smoke -= dt;
             if (m.Smoke <= 0f) { m.Smoke = 0.035f; Smoke(m.Pos - dir * 2.5f, -dir * 6f, 1.3f, 1.5f, false); }
+
+            // Kolay: son anda fisek kendiliginden atilir (oyuncu yetisemezse)
+            if (m.Enemy && Easy && !m.Decoyed && !m.Dead && hasTgt && FlaresLeft > 0 && Vector3.Distance(m.Pos, _p.transform.position) < 700f) DropFlares();
 
             // isabet
             if (!m.Decoyed && hasTgt)
@@ -655,6 +629,7 @@ public sealed class FlCombat : MonoBehaviour
     }
 
     /// <summary>En yakin canli hedef (isaretci icin).</summary>
+    private Target _near;
     public Target Nearest()
     {
         Target best = null;
@@ -663,8 +638,10 @@ public sealed class FlCombat : MonoBehaviour
         {
             if (!t.Alive) continue;
             float d = (t.T.position - _p.transform.position).sqrMagnitude;
+            if (t == _near) d *= 0.35f;           // isaret hedefler arasinda ziplamasin
             if (d < bd) { bd = d; best = t; }
         }
+        _near = best;
         return best;
     }
 
@@ -859,9 +836,9 @@ public sealed class FlCombatHud : MonoBehaviour
         if (showPip) _pipper.anchoredPosition = pp;
 
         bool inc = alive && c.Incoming;
-        SetText(_warn, ref _warnLast, inc ? "MISSILE!  MISSILE!  -  FLARES" : "");
+        SetText(_warn, ref _warnLast, inc ? "MISSILE!  MISSILE!  FLARES" : "");
         _warn.alpha = inc ? 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 9f)) : 0f;
-        SetText(_lockText, ref _lockLast, !alive ? "" : locked != null ? (c.MissilesLeft > 0 ? "LOCKED  -  FIRE MISSILE" : "LOCKED  -  NO MISSILES") : "");
+        SetText(_lockText, ref _lockLast, !alive ? "" : locked != null ? (c.MissilesLeft > 0 ? "LOCKED!  FIRE MISSILE" : "LOCKED!  NO MISSILES") : "");
     }
 
     private static FlCombat.Target LockCandidate(FlCombat c) => c.CandidateForHud;

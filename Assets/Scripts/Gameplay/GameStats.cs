@@ -50,10 +50,13 @@ public static class GameStats
         _limitLevel = -1;
     }
 
+    /// <summary>"Devam": geri verilen carpisma hakki (kalkan).</summary>
+    public static void RestoreShields(int n) => Crashes = System.Math.Max(0, Crashes - System.Math.Max(0, n));
+
     /// <summary>Odullu "devam": hamle hakkina ekleme (sadece bu level).</summary>
     public static void AddBonusMoves(int n) => _bonusMoves += System.Math.Max(0, n);
 
-    public static void AddMove() => Moves++;
+    public static void AddMove() { Moves++; PuzzleRun.Moves++; }
 
-    public static void AddCrash() => Crashes++;
+    public static void AddCrash() { Crashes++; PuzzleRun.Crashes++; }
 }

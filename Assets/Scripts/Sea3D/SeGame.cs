@@ -61,10 +61,10 @@ public sealed partial class SeGame : MonoBehaviour
             Brief = "Savarona is coming home. Bring her alongside the main quay, tie her up and get her ready for her guests." },
         new Mission { Code = "S06", Title = "CONTAINER LOADING", Kind = Kind.Container, Boat = "n_container", Waves = 0.4f, Tag = "CARGO",
             Start = P(SeHarbor.QuayX - 8f, -1400f), StartYaw = 0f,
-            Brief = "Run the quay crane and stack six boxes on Ocean Titan. Then take her across the strait to the Paşalimanı pier." },
+            Brief = "Run the quay crane and stack six boxes on Marmara Trader. Then take her across the strait to the Paşalimanı pier." },
         new Mission { Code = "S07", Title = "FERRY CROSSING", Kind = Kind.Ferry, Boat = "n_carferry", Cars = 8, Waves = 0.4f, Tag = "FERRY",
             Start = P(SeHarbor.QuayX - 8.5f, -985f), StartYaw = 180f,
-            Brief = "Cars on, trucks spread out, ferry level. Then take Strait Star across to Paşalimanı. The horn is yours." },
+            Brief = "Cars on, trucks spread out, ferry level. Then take Sultanahmet across to Paşalimanı. The horn is yours." },
         new Mission { Code = "S08", Title = "TUG TOW", Kind = Kind.Tow, Boat = "n_tug", Waves = 0.45f, Tag = "TUG",
             Start = P(SeHarbor.QuayX - 25f, -1475f), StartYaw = 270f,
             Brief = "A sailboat's engine died outside the breakwater. Pass her a line and tow her in. Go over eight knots and the line snaps." },
@@ -85,7 +85,7 @@ public sealed partial class SeGame : MonoBehaviour
             Brief = "The sun is going down. Follow the lights home and put her back in your slip." },
         new Mission { Code = "FREE", Title = "FREE CRUISE", Kind = Kind.Free, Waves = 0.45f, Tag = "FREE",
             Start = P(-3035f, -325f), StartYaw = 270f,
-            Brief = "No rules. Explore the island by sea." },
+            Brief = "No goals. Go where you like." },
     };
 
     private static int _next;
@@ -143,11 +143,17 @@ public sealed partial class SeGame : MonoBehaviour
         }
     }
 
+    /// <summary>Gorevi acar. Can yoksa once can penceresi gelir.</summary>
     public static void Launch(int mission)
     {
-        _next = Mathf.Clamp(mission, 0, Missions.Length - 1);
-        if (Instance != null) { Instance.Restart(_next); return; }
-        CareerKit.LaunchInNewScene<SeGame>(SceneName);
+        mission = Mathf.Clamp(mission, 0, Missions.Length - 1);
+        Lives.Gate(SimRun.Level(mission, FreeIndex), () =>
+        {
+            if (CareerBoard.Current != null) CareerBoard.Current.Close();
+            _next = mission;
+            if (Instance != null) { Instance.Restart(_next); return; }
+            CareerKit.LaunchInNewScene<SeGame>(SceneName);
+        }, null, 1020);
     }
 
     /// <summary>Ana menu SAIL: gorev panosu (sirayla acilir; serbest mod hep acik).</summary>
@@ -164,13 +170,13 @@ public sealed partial class SeGame : MonoBehaviour
         {
             Mission m = Missions[i];
             bool free = m.Kind == Kind.Free;
-            string tag = m.Tag ?? "DAY";
-            Color tc = TagColor(tag);
-            list.Add(new CareerBoard.Entry { Code = m.Code, Title = m.Title, Tag = tag, TagColor = tc, Stars = PlayerPrefs.GetInt("se3d_stars_" + m.Code, 0), Locked = !free && i >= unlocked });
+            string tag = free ? "NO RULES" : m.Tag ?? "DAY";
+            Color tc = TagColor(m.Tag ?? "DAY");
+            list.Add(new CareerBoard.Entry { Code = m.Code, Title = m.Title, Tag = tag, TagColor = tc, Stars = PlayerPrefs.GetInt("se3d_stars_" + m.Code, 0), Locked = !free && i >= unlocked, Free = free });
         }
         CareerBoard board = null;
-        board = CareerBoard.Show("HARBOR MASTER", "PORT & STRAIT  -  " + CompletedCount() + " / " + FreeIndex + " MISSIONS", new Color32(30, 200, 200, 255), list, Mathf.Clamp(unlocked - 1, 0, Missions.Length - 1),
-            idx => { if (board != null) board.Close(); Launch(idx); },
+        board = CareerBoard.Show("HARBOR MASTER", "PORT & STRAIT  •  " + CompletedCount() + " / " + FreeIndex + " MISSIONS", new Color32(30, 200, 200, 255), list, Mathf.Clamp(unlocked - 1, 0, Missions.Length - 1),
+            Launch,
             () => { if (board != null) board.Close(); if (Instance != null) Instance.ExitToMenu(); });
     }
 
@@ -217,6 +223,7 @@ public sealed partial class SeGame : MonoBehaviour
     private MeshRenderer _slipMark;
     private float _dockHold, _dockAngle, _dockOffset;
     private bool _warnedLimit;
+    private float _slamWarnT;
 
     // ------------------------------------------------------------------ yasam dongusu
     private void Awake()
@@ -238,10 +245,11 @@ public sealed partial class SeGame : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        Lives.LeaveAttempt();          // yarida birakildiysa can gider
         if (_panel != null) Destroy(_panel.gameObject);
         for (int i = 0; i < _meshes.Count; i++) if (_meshes[i] != null) Destroy(_meshes[i]);
-        FlEnv.ReleaseMaterials();
         FlRender.Release();
+        FlEnv.ReleaseMaterials();
     }
 
     private IEnumerator Boot()
@@ -262,7 +270,8 @@ public sealed partial class SeGame : MonoBehaviour
         _boat.OnHit += Hit;
         _boat.OnAground += Aground;
         _boat.OnBeach += Beached;
-        _boat.OnSlam += p => { if (_cam != null) _cam.Impulse((0.25f + p) * (_boat.Spec.Big ? 0.34f : 0.22f)); };
+        _boat.OnSlam += p => { if (_cam != null) _cam.Impulse((0.25f + p) * (_boat.Spec.Big ? 0.34f : 0.22f)); SlamStress(p); };
+        _boat.OnOverheat += hot => { if (hot && _audio != null) { _audio.Beep(520f, 0.25f); } };
 
         _in = SeInput.Create(transform);
         _in.SetHelm(boatId);
@@ -294,6 +303,7 @@ public sealed partial class SeGame : MonoBehaviour
         }
         _hud.SetFade(0f);
         _hud.Big(_m.Code + "  " + _m.Title, _m.Brief, Color.white, 4.5f);
+        SimRun.Begin(_index, FreeIndex);
         AdManager.LevelStart(AdMode, _index);
     }
 
@@ -363,7 +373,8 @@ public sealed partial class SeGame : MonoBehaviour
         _par += 15f;
         _gateIdx = 0;
         RefreshGates();
-        _phaseText = _m.Kind == Kind.Free ? "Free cruise - push the THROTTLE up" : "Push the THROTTLE up - head for the first buoys";
+        _phaseText = _m.Kind == Kind.Free ? "Free cruise, push the THROTTLE up" : "Push the THROTTLE up, head for the first buoys";
+        if (_m.Kind == Kind.Free) SetupFreeCourses();
     }
 
     /// <summary>Samandira kapilarini kurar (karadan uzak), tahmini sureyi (par) ekler; son noktayi dondurur.</summary>
@@ -388,7 +399,9 @@ public sealed partial class SeGame : MonoBehaviour
         return prev;
     }
 
-    private void AddGate(Vector3 c, Vector3 n, float halfW)
+    private void AddGate(Vector3 c, Vector3 n, float halfW) => _gates.Add(MakeGate(c, n, halfW));
+
+    private Gate MakeGate(Vector3 c, Vector3 n, float halfW)
     {
         FlMeshBuilder b = new FlMeshBuilder();
         FlMat body = new FlMat(255, 255, 255, 0.45f, 0f, 0.35f);
@@ -410,7 +423,7 @@ public sealed partial class SeGame : MonoBehaviour
         _meshes.Add(mesh);
         MeshRenderer r = FlEnv.Spawn("Gate", transform, mesh, FlEnv.Lit, 2, true);
         r.transform.SetPositionAndRotation(c, Quaternion.LookRotation(n));
-        _gates.Add(new Gate { C = c, N = n, Side = Vector3.Cross(Vector3.up, n).normalized, HalfW = halfW, R = r });
+        return new Gate { C = c, N = n, Side = Vector3.Cross(Vector3.up, n).normalized, HalfW = halfW, R = r };
     }
 
     private MeshRenderer SlipMarker(SeHarbor.Slip s)
@@ -493,6 +506,7 @@ public sealed partial class SeGame : MonoBehaviour
 
         if (!_over)
         {
+            Remember();
             Limits(dt);
             if (CareerActive) CareerTick(dt);
             else if (_docking) Dock(dt);
@@ -563,7 +577,7 @@ public sealed partial class SeGame : MonoBehaviour
     private void WakeDamage(int n)
     {
         _wakeHits += n;
-        _hud.Toast("WAKE DAMAGE  -  a moored boat hit the pontoon", FlUiKit.Red, 2.2f);
+        _hud.Toast("WAKE DAMAGE: a moored boat hit the pontoon", FlUiKit.Red, 2.2f);
         if (_audio != null) _audio.Thud(0.3f);
         if (Time.time > _wakeRadioT)
         {
@@ -572,26 +586,52 @@ public sealed partial class SeGame : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Tam yolda dalgaya sert vurmak govdeyi yorar: guclu vuruslar govde durumundan duser (yavaslayinca olmaz).
+    /// </summary>
+    private void SlamStress(float p)
+    {
+        if (_over || _boat == null) return;
+        float fast = Mathf.Clamp01((_boat.SpeedKn / Mathf.Max(1f, _boat.Spec.MaxKn) - 0.7f) / 0.3f);
+        float dmg = Mathf.Max(0f, p - 0.3f) * fast * (_boat.Spec.Big ? 7f : 5f) * (1f - 0.35f * _help);
+        if (dmg <= 0.05f) return;
+        _hull = Mathf.Max(1f, _hull - dmg);   // dalga tek basina batirmaz, ama sonraki carpmalar agirlasir
+        _slamWarnT = 2.5f;
+    }
+
+    /// <summary>Motor ve govde uyarisi (yoksa null).</summary>
+    private string StressWarning(out Color col)
+    {
+        col = FlUiKit.Amber;
+        if (_boat.Overheated) { col = FlUiKit.Red; return "ENGINE OVERHEATED, SLOW DOWN"; }
+        if (_boat.EngineHeat > 0.75f) return "ENGINE HOT, EASE THE THROTTLE";
+        if (_slamWarnT > 0f) return "HULL STRESS, SLOW DOWN IN WAVES";
+        return null;
+    }
+
     private void Limits(float dt)
     {
-        if (_m.Kind == Kind.Free) { _hud.SetWarning(""); return; }
+        _slamWarnT -= dt;
+        string stress = StressWarning(out Color stressCol);
+        if (_m.Kind == Kind.Free) { _hud.SetWarning(stress ?? "", stressCol); return; }
         if (SeHarbor.InMarina(_boat.transform.position) && _boat.SpeedKn > HarborLimitKn + 1.5f)
         {
             _speeding += dt;
-            _hud.SetWarning("SLOW - MARINA " + Mathf.RoundToInt(HarborLimitKn) + " KN", FlUiKit.Amber);
+            _hud.SetWarning("SLOW, MARINA " + Mathf.RoundToInt(HarborLimitKn) + " KN", FlUiKit.Amber);
             if (!_warnedLimit) { _warnedLimit = true; _audio.Beep(660f, 0.15f); }
         }
         else
         {
             _warnedLimit = false;
-            _hud.SetWarning(_hull < 30f ? "HULL DAMAGE" : "", FlUiKit.Red);
+            if (stress != null) _hud.SetWarning(stress, stressCol);
+            else _hud.SetWarning(_hull < 30f ? "HULL DAMAGE" : "", FlUiKit.Red);
         }
     }
 
     private void Gates()
     {
         _markerTarget = null;
-        if (_m.Kind == Kind.Free) { _phaseText = "Free cruise  -  " + Mathf.RoundToInt(_boat.SpeedKn) + " kn"; return; }
+        if (_m.Kind == Kind.Free) { FreeTick(); return; }
         if (_gateIdx >= _gates.Count) return;
         Gate g = _gates[_gateIdx];
         Vector3 pos = _boat.transform.position;
@@ -604,12 +644,14 @@ public sealed partial class SeGame : MonoBehaviour
             if (lat <= g.HalfW + 0.5f + 2.5f * _help)
             {
                 _gatesHit++;
+                Praise.Combo(++_combo, "GATES IN A ROW");
                 _hud.Toast("GATE " + (_gateIdx + 1) + " / " + _gates.Count, FlUiKit.Green, 1.2f);
                 _audio.Beep(1100f, 0.08f);
             }
             else
             {
                 _gatesMissed++;
+                _combo = 0;
                 _hud.Toast("MISSED GATE", FlUiKit.Red, 1.4f);
                 _audio.Beep(320f, 0.25f);
             }
@@ -626,14 +668,154 @@ public sealed partial class SeGame : MonoBehaviour
         }
         _markerTarget = g.C + Vector3.up * 5f;
         _markerLabel = dist > 1000f ? (dist / 1000f).ToString("0.0") + " km" : Mathf.RoundToInt(dist) + " m";
-        _phaseText = "BUOYS " + (_gateIdx + 1) + " / " + _gates.Count + "  -  pass between the orange markers";
+        _phaseText = "BUOYS " + (_gateIdx + 1) + " / " + _gates.Count + "  •  pass between the orange markers";
+    }
+
+    // ------------------------------------------------------------------ serbest seyir: parkurlar
+    // Serbest seyirde liman cikisinda parkur baslangic samandiralari durur. Birinden gecince sure baslar; samandiralari
+    // sirayla gec, bitiste sure ve en iyi derece (kayitli), kucuk coin odulu. Kacirilan kapi +5 sn.
+    private sealed class FreeCourse
+    {
+        public string Name, Key;
+        public Vector3[] Pts;
+        public Gate Start;
+    }
+
+    private readonly List<FreeCourse> _courses = new List<FreeCourse>();
+    private int _course = -1;
+    private float _courseT;
+    private int _courseMiss;
+
+    private void SetupFreeCourses()
+    {
+        Vector3 cd = SeHarbor.ChannelDir;
+        cd.y = 0f;
+        cd = cd.sqrMagnitude > 0.01f ? cd.normalized : Vector3.forward;
+        Vector3 side = Vector3.Cross(Vector3.up, cd);
+
+        // 1) SLALOM: liman agzinin hemen disinda, sola saga dizilmis kapilar (kisa, ~2 km)
+        List<Vector3> sl = new List<Vector3>();
+        for (int i = 0; i < 7; i++) sl.Add(E(1050f + i * 250f) + side * ((i % 2 == 0 ? 1f : -1f) * 130f));
+        sl.Add(E(1050f + 7 * 250f + 250f));
+        AddFreeCourse("SLALOM", "se_free_slalom", E(780f), cd, sl.ToArray());
+
+        // 2) COAST RUN: bati kiyisi boyunca (uzun)
+        Vector3 cs = E(520f) - side * 160f;
+        Vector3 cdir = CoastGates[1] - cs; cdir.y = 0f;
+        AddFreeCourse("COAST RUN", "se_free_coast", cs, cdir.normalized, new[] { CoastGates[1], CoastGates[2], CoastGates[3], CoastGates[2] + side * 300f, E(1300f) });
+
+        // 3) SPEED TRIAL: acik denizde duz bir mil, genis kapilar
+        Vector3 ts = E(2900f) + side * 350f;
+        AddFreeCourse("SPEED TRIAL", "se_free_speed", ts, cd, new[] { ts + cd * 600f, ts + cd * 1200f, ts + cd * 1850f });
+    }
+
+    private void AddFreeCourse(string name, string key, Vector3 start, Vector3 dir, Vector3[] pts)
+    {
+        if (!Deep(start, 4f)) return;
+        Gate g = MakeGate(start, dir, 45f);
+        MaterialPropertyBlock mpb = new MaterialPropertyBlock();
+        mpb.SetColor("_Tint", new Color(0.35f, 0.9f, 0.45f, 1f));
+        mpb.SetFloat("_Emission", 1.2f);
+        g.R.SetPropertyBlock(mpb);
+        _courses.Add(new FreeCourse { Name = name, Key = key, Pts = pts, Start = g });
+    }
+
+    private bool Crossed(Gate g, Vector3 pos)
+    {
+        float s0 = Vector3.Dot(_prevPos - g.C, g.N), s1 = Vector3.Dot(pos - g.C, g.N);
+        return s0 < 0f && s1 >= 0f && Vector3.Distance(pos, g.C) < g.HalfW * 4f;
+    }
+
+    private static string CourseClock(float t) => Mathf.FloorToInt(t / 60f) + ":" + (t % 60f).ToString("00.0");
+
+    private void FreeTick()
+    {
+        Vector3 pos = _boat.transform.position;
+        if (_course < 0)
+        {
+            _phaseText = "Free cruise  •  " + Mathf.RoundToInt(_boat.SpeedKn) + " kn";
+            FreeCourse near = null;
+            float best = float.MaxValue;
+            for (int i = 0; i < _courses.Count; i++)
+            {
+                FreeCourse c = _courses[i];
+                if (Crossed(c.Start, pos)) { StartCourse(i); return; }
+                float d = Vector3.Distance(pos, c.Start.C);
+                if (d < best) { best = d; near = c; }
+            }
+            _markerTarget = near != null && best < 4000f ? near.Start.C + Vector3.up * 5f : (Vector3?)null;
+            if (near != null) _markerLabel = near.Name + "  " + (best > 1000f ? (best / 1000f).ToString("0.0") + " km" : Mathf.RoundToInt(best) + " m");
+            return;
+        }
+        _courseT += Time.deltaTime;
+        if (_gateIdx >= _gates.Count) { FinishCourse(); return; }
+        Gate g = _gates[_gateIdx];
+        if (Crossed(g, pos))
+        {
+            float lat = Mathf.Abs(Vector3.Dot(pos - g.C, g.Side));
+            g.Done = true;
+            if (lat <= g.HalfW + 0.5f) { _audio.Beep(1100f, 0.08f); _hud.Toast("GATE " + (_gateIdx + 1) + " / " + _gates.Count, FlUiKit.Green, 1f); }
+            else { _courseMiss++; _courseT += 5f; _audio.Beep(320f, 0.25f); _hud.Toast("MISSED GATE  +5 s", FlUiKit.Red, 1.4f); }
+            _gateIdx++;
+            RefreshGates();
+            if (_gateIdx >= _gates.Count) { FinishCourse(); return; }
+            g = _gates[_gateIdx];
+        }
+        float dist = Vector3.Distance(pos, g.C);
+        if (dist > 3500f) { EndCourse(); _hud.Toast("COURSE ABANDONED", FlUiKit.Amber, 2f); return; }
+        _markerTarget = g.C + Vector3.up * 5f;
+        _markerLabel = dist > 1000f ? (dist / 1000f).ToString("0.0") + " km" : Mathf.RoundToInt(dist) + " m";
+        _phaseText = _courses[_course].Name + "  " + CourseClock(_courseT) + "  •  BUOYS " + (_gateIdx + 1) + " / " + _gates.Count;
+    }
+
+    private void StartCourse(int i)
+    {
+        _course = i;
+        _courseT = 0f;
+        _courseMiss = 0;
+        ClearCourseGates();
+        FreeCourse c = _courses[i];
+        AddRoute(c.Start.C, c.Pts);
+        _gateIdx = 0;
+        RefreshGates();
+        for (int k = 0; k < _courses.Count; k++) if (_courses[k].Start.R != null) _courses[k].Start.R.gameObject.SetActive(false);
+        float best = PlayerPrefs.GetFloat(c.Key, 0f);
+        _hud.Big(c.Name, best > 0f ? "GO!  Best " + CourseClock(best) : "GO!", FlUiKit.Green, 2f);
+        _audio.Beep(880f, 0.2f);
+    }
+
+    private void FinishCourse()
+    {
+        FreeCourse c = _courses[_course];
+        float best = PlayerPrefs.GetFloat(c.Key, 0f);
+        bool first = best <= 0f, nb = first || _courseT < best;
+        if (nb) { PlayerPrefs.SetFloat(c.Key, _courseT); PlayerPrefs.Save(); }
+        int coins = Economy.Arcade(first ? 40 : nb ? 15 : 5);
+        Wallet.Add(coins, "sea");
+        _hud.Big(nb ? "NEW BEST!" : "COURSE COMPLETE", CourseClock(_courseT) + (nb ? "" : "   Best " + CourseClock(best)) + "   +" + coins + " coins", FlUiKit.Green, 3.5f);
+        _audio.Beep(1320f, 0.15f);
+        EndCourse();
+    }
+
+    private void EndCourse()
+    {
+        _course = -1;
+        ClearCourseGates();
+        for (int k = 0; k < _courses.Count; k++) if (_courses[k].Start.R != null) _courses[k].Start.R.gameObject.SetActive(true);
+    }
+
+    private void ClearCourseGates()
+    {
+        for (int k = 0; k < _gates.Count; k++) if (_gates[k].R != null) Destroy(_gates[k].R.gameObject);
+        _gates.Clear();
+        _gateIdx = 0;
     }
 
     private void StartDocking()
     {
         _docking = true;
         if (_slipMark != null) _slipMark.gameObject.SetActive(true);
-        _hud.Big("DOCK", "Park in the green slip - under 1 kn", FlUiKit.Green, 2.6f);
+        _hud.Big("DOCK", "Park in the green slip, under 1 kn", FlUiKit.Green, 2.6f);
     }
 
     private void Dock(float dt)
@@ -663,9 +845,9 @@ public sealed partial class SeGame : MonoBehaviour
         else
         {
             _dockHold = 0f;
-            if (!inside) _phaseText = dist < 40f ? "Line up with the slip - slowly" : "Head for the green slip  -  " + Mathf.RoundToInt(dist) + " m";
+            if (!inside) _phaseText = dist < 40f ? "Line up with the slip, slowly" : "Head for the green slip  •  " + Mathf.RoundToInt(dist) + " m";
             else if (ang >= 15f + 8f * _help) _phaseText = "Straighten up  (" + Mathf.RoundToInt(ang) + " deg)";
-            else _phaseText = "Too fast - stop the boat  (" + (spd * SeBoat.Kn).ToString("0.0") + " kn)";
+            else _phaseText = "Too fast, stop the boat  (" + (spd * SeBoat.Kn).ToString("0.0") + " kn)";
         }
     }
 
@@ -689,7 +871,7 @@ public sealed partial class SeGame : MonoBehaviour
         if (_over) return;
         if (_audio != null) _audio.Thud(Mathf.Clamp(speed / 10f, 0.2f, 0.6f));
         if (speed > 1.5f) _cam.Impulse(Mathf.Clamp(speed * 0.06f, 0.1f, 0.5f));
-        if (speed <= 9f) _hud.Toast("ON THE BEACH - REVERSE TO BACK OFF", FlUiKit.Amber, 1.8f);
+        if (speed <= 9f) _hud.Toast("ON THE BEACH, REVERSE TO BACK OFF", FlUiKit.Amber, 1.8f);
     }
 
     private void Aground()
@@ -697,25 +879,61 @@ public sealed partial class SeGame : MonoBehaviour
         if (_over) return;
         _hull -= 25f * (1f - 0.35f * _help);
         if (_audio != null) _audio.Thud(0.85f);
-        _hud.Big("AGROUND!", "Shallow water - watch the coast", FlUiKit.Red, 1.6f);
+        _hud.Big("AGROUND!", "Shallow water, watch the coast", FlUiKit.Red, 1.6f);
         if (_hull <= 0f) { _hull = 0f; Fail("RAN AGROUND", "Stay in deep (dark blue) water and inside the buoy channel."); }
     }
 
-    private void Fail(string title, string tip)
+    // ------------------------------------------------------------------ kaldigi yerden devam
+    private struct Snap { public float T, Yaw; public Vector3 Pos; }
+
+    private readonly List<Snap> _safe = new List<Snap>();
+    private int _combo, _hitsSeen;
+
+    /// <summary>Saniyede bir guvenli konum saklanir: tekne harap olursa devam edilince buraya donulur.</summary>
+    private void Remember()
+    {
+        SimRun.Tick(Time.deltaTime);
+        if (_boat.Frozen || (_safe.Count > 0 && Time.time - _safe[_safe.Count - 1].T < 1f)) return;
+        bool hit = _boat.Hits != _hitsSeen;
+        _hitsSeen = _boat.Hits;
+        if (hit || _boat.Beach > 0f || !Deep(_boat.transform.position, 2f)) return;
+        _safe.Add(new Snap { T = Time.time, Yaw = _boat.Yaw, Pos = _boat.transform.position });
+        if (_safe.Count > 15) _safe.RemoveAt(0);
+    }
+
+    private void Rewind()
+    {
+        Snap s = _safe[0];
+        for (int i = _safe.Count - 1; i >= 0; i--)
+            if (Time.time - _safe[i].T > 9f) { s = _safe[i]; break; }
+        _boat.Place(s.Pos, s.Yaw);
+        _in.Throttle = 0f;
+        _hull = 60f;
+        _prevPos = _boat.transform.position;
+        _safe.Clear();
+        _cam.Snap();
+        _hud.Big("GO!", "", FlUiKit.Green, 1.2f);
+    }
+
+    /// <param name="fix">Kaldigi yerden devam edilirse yapilacak is. null: tekne onarilip guvenli yere alinir.</param>
+    private void Fail(string title, string tip, System.Action fix = null, string gain = null)
     {
         if (_over) return;
         _over = true;
         _cam.Impulse(1.5f);
         // tekne harap oldu / karaya oturdu: patlama + su sutunu
         if (_boat != null && _hull <= 0f) SimBoom.Explode(transform, _boat.transform.position + Vector3.up * 1.2f, 1f, true);
-        StartCoroutine(FailRoutine(title, tip));
+        StartCoroutine(FailRoutine(title, tip, fix, gain));
     }
 
-    private IEnumerator FailRoutine(string title, string tip)
+    private IEnumerator FailRoutine(string title, string tip, System.Action fix, string gain)
     {
         _hud.Big(title, "", FlUiKit.Red, 2.5f);
         float t = 0f;
         while (t < 2f) { t += Time.unscaledDeltaTime; yield return null; }
+        bool wreck = fix == null;
+        if ((!wreck || _safe.Count > 0) && SimRun.Continue(wreck, title + "!", gain ?? "BOAT REPAIRED", wreck ? "CARRY ON FROM JUST BEFORE THE CRASH" : "CARRY ON RIGHT WHERE YOU ARE",
+            AdaptiveDifficulty.LevelFails(AdaptiveDifficulty.Sea, _index), () => { if (wreck) Rewind(); else fix(); _over = false; }, () => ShowResult(false, title, tip))) yield break;
         ShowResult(false, title, tip);
     }
 
@@ -732,10 +950,25 @@ public sealed partial class SeGame : MonoBehaviour
     {
         Sfx.Celebrate();
         _audio.Horn(0.8f);
-        _hud.Big(title, "", FlUiKit.Green, 2f);
+        _hud.Big("", "", FlUiKit.Green, 0.1f);
+        bool first = PlayerPrefs.GetInt("se3d_stars_" + _m.Code, 0) <= 0;
+        if (_index != FreeIndex)
+            Praise.Finish(SimRun.Judge(_index, FreeIndex, first, AdaptiveDifficulty.LevelFails(AdaptiveDifficulty.Sea, _index), Score(out _), Special()));
         float t = 0f;
-        while (t < 1.8f) { t += Time.unscaledDeltaTime; yield return null; }
+        while (t < 2f) { t += Time.unscaledDeltaTime; yield return null; }
         ShowResult(success, title, null);
+    }
+
+    /// <summary>Bu gorevin kendine ozgu basarisi (kutlama sozu).</summary>
+    private WinFeat Special()
+    {
+        bool clean = _boat.Hits == 0;
+        if (_m.Kind == Kind.Rescue) return SimRun.Feat(3, "HERO!", "EVERYONE IS SAFE");
+        if (_m.Waves > 0.9f) return SimRun.Feat(3, "SEA WOLF!", "YOU BEAT THE STORM");
+        if (_m.Kind == Kind.Dock && _dockAngle < 4f && _dockOffset < 1f) return SimRun.Feat(3, "MASTERFUL!", "PERFECT DOCKING");
+        if (_time < _par * 0.8f && _par > 0f) return SimRun.Feat(3, "LIGHTNING FAST!", "WELL AHEAD OF TIME");
+        if (clean && _gates.Count > 0 && _gatesMissed == 0) return SimRun.Feat(2, "FLAWLESS!", "EVERY GATE, NOT A SCRATCH");
+        return clean ? SimRun.Feat(2, "SMOOTH SAILING!", "NOT A SINGLE SCRATCH") : default;
     }
 
     private static string Clock(float s) => Mathf.FloorToInt(s / 60f) + ":" + Mathf.FloorToInt(s % 60f).ToString("00");
@@ -783,51 +1016,43 @@ public sealed partial class SeGame : MonoBehaviour
         int stars = 0;
         List<string> lines = null;
         int coins = 0;
+        bool first = false;
+        GiftTrack.Result gift = default;
         if (success)
         {
             stars = Score(out lines);
             string key = "se3d_stars_" + _m.Code;
             int best = PlayerPrefs.GetInt(key, 0);
+            first = best <= 0 && _index != FreeIndex;
+            if (first) gift = GiftTrack.Advance();
             if (stars > best) { PlayerPrefs.SetInt(key, stars); PlayerPrefs.Save(); }
-            coins = stars * 30 + _gatesHit * 5;
-            Wallet.Add(coins);
+            coins = Economy.Arcade(10 + _gatesHit * 5) + Mathf.Max(0, stars - best) * 20;
+            Wallet.Add(coins, "sea");
         }
         _in.SetVisible(false);
         CareerEnded();
         if (success) AdManager.LevelComplete(AdMode, _index, stars, coins);
         else AdManager.LevelFail(AdMode, _index, string.IsNullOrEmpty(title) ? "failed" : title);
         bool career = _index != FreeIndex;
+        bool lifeLost = false;
+        if (success) Lives.WinAttempt(); else lifeLost = Lives.FailAttempt();
         if (career) AdaptiveDifficulty.Record(AdaptiveDifficulty.Sea, _index, success);
+        int fails = career ? AdaptiveDifficulty.LevelFails(AdaptiveDifficulty.Sea, _index) : 0;
 
-        _panel = KitPanel.Create("SeResult", 1000, success ? title : "FAILED", false, false);
-        FlUiKit.FitScaler(_panel.GetComponent<CanvasScaler>());
-        RectTransform v = _panel.NewView("Main");
-        _panel.Y = KitPanel.TopPad + 4f;
-        if (success)
+        _panel = SimRun.Show(new SimRun.Result
         {
-            RectTransform row = _panel.AddRow(v, 44f, new Color(0f, 0f, 0f, 0f));
-            for (int i = 0; i < 3; i++)
-            {
-                Image st = UIKit.NewIcon("Star", row, "ui_icon_star", 38f);
-                UIKit.Place(st.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(38f, 38f), new Vector2((i - 1) * 46f, 0f));
-                st.color = i < stars ? Color.white : new Color(0.2f, 0.2f, 0.25f, 0.6f);
-            }
-            if (lines != null) foreach (string l in lines) _panel.AddLabel(v, l, 13f, 18f, Color.white);
-            TMP_Text coinLbl = _panel.AddLabel(v, "+" + coins + " COINS", 16f, 24f, new Color(1f, 0.9f, 0.4f, 1f));
-            RewardedAdController.AddDoubleCoinsButton(_panel, v, coins, coinLbl);
-        }
-        else
-        {
-            _panel.AddLabel(v, title + "\n<size=80%>" + tip + "</size>", 14f, 40f, Color.white);
-            if (career && AdaptiveDifficulty.Help(AdaptiveDifficulty.Sea, _index) > 0f)
-                _panel.AddLabel(v, "Next try: a little more leeway.", 11f, 18f, new Color(0.55f, 1f, 0.6f, 1f));
-        }
-        bool hasNext = success && _index + 1 < Missions.Length;
-        bool afterFail = !success;
-        if (hasNext) _panel.AddButton(v, "ui_btn_green", "NEXT: " + Missions[_index + 1].Title, 250f, 0f, () => AdManager.BreakPoint(AdPlacements.LevelEnd, false, () => Launch(_index + 1)), null, 42f, 14f);
-        _panel.AddButton(v, success ? "ui_btn_blue" : "ui_btn_green", "RETRY", 250f, 0f, () => AdManager.BreakPoint(AdPlacements.LevelEnd, afterFail, () => Launch(_index)), null, 42f, 15f);
-        _panel.AddButton(v, "ui_btn_red", "EXIT", 250f, 0f, () => AdManager.BreakPoint(AdPlacements.LevelEnd, afterFail, ExitToMenu), null, 40f, 14f);
-        _panel.SetHeight(_panel.Y + 14f);
+            Success = success, Index = _index, Free = FreeIndex, Stars = stars, Coins = coins, Lines = lines, First = first, Gift = gift,
+            Fails = fails, LifeLost = lifeLost, Help = !success && career && AdaptiveDifficulty.Help(AdaptiveDifficulty.Sea, _index) > 0f,
+            Reason = title, Tip = tip, NextTitle = success && _index + 1 < FreeIndex ? Missions[_index + 1].Title : null,
+            Launch = Launch, Exit = ExitToMenu, Skip = career && _index + 1 < FreeIndex ? SkipMission : (System.Action)null
+        });
+    }
+
+    private void SkipMission()
+    {
+        string key = "se3d_stars_" + Missions[_index].Code;
+        if (PlayerPrefs.GetInt(key, 0) <= 0) { PlayerPrefs.SetInt(key, 1); PlayerPrefs.Save(); }
+        Launch(_index + 1);
     }
 
     private string AdMode => _index == FreeIndex ? "sea_free" : AdaptiveDifficulty.Sea;
@@ -841,14 +1066,30 @@ public sealed partial class SeGame : MonoBehaviour
         FlUiKit.FitScaler(_panel.GetComponent<CanvasScaler>());
         RectTransform v = _panel.NewView("Main");
         _panel.Y = KitPanel.TopPad + 4f;
-        _panel.AddLabel(v, _m.Code + "  " + _m.Title + "  -  " + _boat.Spec.Name, 13f, 18f, new Color(1f, 1f, 1f, 0.8f));
-        _panel.AddButton(v, "ui_btn_green", "RESUME", 240f, 0f, Resume, null, 42f, 15f);
-        _panel.AddButton(v, "ui_btn_blue", "CAMERA: " + SeCamera.Name(_cam.Current), 240f, 0f, () => { _cam.Next(); Resume(); }, null, 38f, 13f);
-        _panel.AddButton(v, "ui_btn_blue", "RESTART", 240f, 0f, () => Launch(_index), null, 38f, 13f);
-        _panel.AddButton(v, "ui_btn_red", "EXIT", 240f, 0f, ExitToMenu, null, 38f, 13f);
-        _panel.AddLabel(v, "Keys: A/D steer | W/S throttle | X stop\nC camera | H horn | Esc pause", 9f, 26f, new Color(1f, 1f, 1f, 0.6f));
-        _panel.SetHeight(_panel.Y + 12f);
+        _panel.AddLabel(v, _m.Code + "  " + _m.Title + "  •  " + _boat.Spec.Name, 13f, 18f, new Color(1f, 1f, 1f, 0.8f));
+        RectTransform opt = _panel.NewView("Options");
+        PauseKit.AddButtons(_panel, v, Resume, () => SimRun.Leave(() => Launch(_index)), () => ShowView(v, opt), () => SimRun.Leave(ExitToMenu), () => SimRun.Leave(PauseKit.GoCareer));
+        float mainH = _panel.Y + 12f;
+        // ayarlar: bu moda ozel secenekler + genel oyun ayarlari
+        _panel.Y = KitPanel.TopPad + 4f;
+        _panel.AddButton(opt, "ui_btn_blue", "CAMERA: " + SeCamera.Name(_cam.Current), PauseKit.Width, 0f, () => { _cam.Next(); Resume(); }, null, 40f, 14f);
+        _panel.AddButton(opt, "ui_btn_blue", "GAME SETTINGS", PauseKit.Width, 0f, () => SettingsPanel.Show(true), "ui_g_gear", 40f, 15f);
+        _panel.AddLabel(opt, "Keys: A/D steer | W/S throttle | X stop\nC camera | H horn | Esc pause", 9f, 26f, new Color(1f, 1f, 1f, 0.6f));
+        _panel.AddButton(opt, "ui_btn_green", "BACK", PauseKit.Width, 0f, () => ShowView(opt, v, mainH), null, 40f, 15f);
+        _optH = _panel.Y + 12f;
+        opt.gameObject.SetActive(false);
+        _panel.SetHeight(mainH);
         _panel.Closed = () => { _panel = null; if (!_over) Time.timeScale = 1f; };
+    }
+
+    private float _optH;
+
+    private void ShowView(RectTransform hide, RectTransform show, float height = -1f)
+    {
+        if (_panel == null) return;
+        hide.gameObject.SetActive(false);
+        show.gameObject.SetActive(true);
+        _panel.SetHeight(height > 0f ? height : _optH);
     }
 
     public void Resume()

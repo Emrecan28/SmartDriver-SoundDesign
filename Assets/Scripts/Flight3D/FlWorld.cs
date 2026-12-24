@@ -67,11 +67,16 @@ public sealed class FlWorld : MonoBehaviour
         BuildOcean();
         Airport = FlAirport.Build(transform, this);
         Harbor = SeHarbor.Build(transform, this, _harborBoats);
+        // yerlesim once (agaclar evlerin icine dusmesin): iki kasaba buyutuldu, adaciklara koyler, kiyiya villa obalari
+        BuildTown(new Vector2(2300f, -2900f), 110, 0.0f);
+        BuildTown(new Vector2(-1700f, 2600f), 64, 25f);
+        BuildIsletVillages();
+        BuildCoastHamlets();
         BuildVegetation();
-        BuildTown(new Vector2(2300f, -2900f), 70, 0.0f);
-        BuildTown(new Vector2(-1700f, 2600f), 40, 25f);
+        BuildBeaches();
         BuildClouds();
         BuildSky();
+        FlLife.Create(transform, this, _cam);
         Random.state = old;
     }
 
@@ -511,24 +516,24 @@ public sealed class FlWorld : MonoBehaviour
         FlScenery.Bins small = new FlScenery.Bins(512f);        // calilar (yakinda gorunur, uzakta cizilmez)
         FlScenery.Bins stone = new FlScenery.Bins(512f);        // kayalar (tek yuzlu)
         int placed = 0, palmCount = 0, tries = 0;
-        while ((placed < 2400 || palmCount < 340) && tries < 70000)
+        while ((placed < 3400 || palmCount < 560) && tries < 110000)
         {
             tries++;
             float x = Random.Range(-Half * 0.8f, Half * 0.8f), z = Random.Range(-Half * 0.8f, Half * 0.8f);
             float h = TerrainHeight(x, z);
             if (h < 1.2f) continue;
-            if (!FreeSpot(x, z, 60f, 80f)) continue;
+            if (!FreeSpot(x, z, 60f, 80f) || InVillage(x, z, 0.8f)) continue;
             Vector3 nrm = SampleNormal(x, z);
             if (nrm.y < 0.82f) continue;
             float cluster = Mathf.PerlinNoise(x * 0.0016f, z * 0.0016f + 9f) + h * 0.0006f;
             if (h < 9f)
             {
-                if (palmCount >= 340 || Random.value > 0.55f) continue;
+                if (palmCount >= 560 || Random.value > 0.6f) continue;
                 Quaternion q = Quaternion.Euler(Random.Range(-5f, 5f), Random.Range(0f, 360f), Random.Range(-5f, 5f));
                 Plant(veg, palmsN[Random.Range(0, 2)], palmProto, new Vector3(x, h - 0.3f, z), q, Random.Range(0.85f, 1.12f));
                 palmCount++;
             }
-            else if (placed < 2400 && h < 640f && cluster > 0.47f)
+            else if (placed < 3400 && h < 640f && cluster > 0.45f)
             {
                 Quaternion q = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
                 Vector3 p = new Vector3(x, h - 0.4f, z);
@@ -544,13 +549,13 @@ public sealed class FlWorld : MonoBehaviour
         bool haveBush = FlScenery.Exists("bush_a");
         int bushes = 0, rocks = 0;
         tries = 0;
-        while (haveBush && bushes < 2600 && tries < 40000)
+        while (haveBush && bushes < 3400 && tries < 50000)
         {
             tries++;
             float x = Random.Range(FX0 + 100f, FX1 - 100f), z = Random.Range(FZ0 + 100f, FZ1 - 100f);
             float h = TerrainHeight(x, z);
             if (h < 2.5f || h > 300f) continue;
-            if (!FreeSpot(x, z, 25f, 40f)) continue;
+            if (!FreeSpot(x, z, 25f, 40f) || InVillage(x, z, 0.75f)) continue;
             if (SampleNormal(x, z).y < 0.8f) continue;
             if (Mathf.PerlinNoise(x * 0.004f + 3f, z * 0.004f) < 0.42f) continue;
             string n = Random.value < 0.2f ? "bush_f" : "bush_a";
@@ -584,6 +589,119 @@ public sealed class FlWorld : MonoBehaviour
         veg.Build(transform, "Veg", FlEnv.LitTwoSided, 0.24f, 0.006f, _meshes);
         small.Build(transform, "Bush", FlEnv.LitTwoSided, 0.14f, 0.14f, _meshes, false);
         stone.Build(transform, "Rock", FlEnv.Lit, 0.22f, 0.01f, _meshes);
+    }
+
+    // ------------------------------------------------------------------ koyler, villa obalari, kumsallar
+    private readonly List<Vector3> _villages = new List<Vector3>();   // x, z, yaricap
+
+    private bool InVillage(float x, float z, float k)
+    {
+        for (int i = 0; i < _villages.Count; i++)
+        {
+            Vector3 v = _villages[i];
+            float dx = x - v.x, dz = z - v.y;
+            if (dx * dx + dz * dz < v.z * v.z * k * k) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Duz, kiyiya yakin (3-35 m) bir yer; yoksa null.</summary>
+    private Vector2? FlatSpot(float cx, float cz, float r0, float r1, float minH, float maxH)
+    {
+        Vector2? best = null;
+        float bestScore = float.MaxValue;
+        for (int i = 0; i < 40; i++)
+        {
+            float a = Random.value * 6.283f, r = Random.Range(r0, r1);
+            float x = cx + Mathf.Cos(a) * r, z = cz + Mathf.Sin(a) * r;
+            float h = TerrainHeight(x, z);
+            if (h < minH || h > maxH) continue;
+            if (!FreeSpot(x, z, 300f, 500f) || InVillage(x, z, 1.6f)) continue;
+            float score = 0f;
+            for (int k = 0; k < 6; k++)
+            {
+                float b = k * 1.047f;
+                float hk = TerrainHeight(x + Mathf.Cos(b) * 70f, z + Mathf.Sin(b) * 70f);
+                score += Mathf.Abs(hk - h);
+            }
+            if (SampleNormal(x, z).y < 0.95f) continue;
+            if (score < bestScore) { bestScore = score; best = new Vector2(x, z); }
+        }
+        return bestScore < 60f ? best : null;
+    }
+
+    /// <summary>Her adacikta kiyiya yakin duzlukte kucuk bir koy (villalar, apartman yok).</summary>
+    private void BuildIsletVillages()
+    {
+        Vector4[] islets = { new Vector4(-6200f, -2600f, 1900f, 22f), new Vector4(5600f, -6100f, 1300f, 18f), new Vector4(-3600f, 7900f, 950f, 16f), new Vector4(6900f, 5200f, 800f, 12f) };
+        for (int i = 0; i < islets.Length; i++)
+        {
+            Vector2? c = FlatSpot(islets[i].x, islets[i].y, islets[i].z * 0.3f, islets[i].z * 0.85f, 3f, 35f);
+            if (c.HasValue) BuildTown(c.Value, (int)islets[i].w, Random.Range(0f, 90f));
+        }
+    }
+
+    /// <summary>Ana adanin kiyilarina dagilmis villa obalari (birbirinden ve kasabalardan uzak).</summary>
+    private void BuildCoastHamlets()
+    {
+        int made = 0;
+        for (int t = 0; t < 400 && made < 7; t++)
+        {
+            float x = Random.Range(-3200f, 4400f), z = Random.Range(-5600f, 7200f);
+            float h = TerrainHeight(x, z);
+            if (h < 4f || h > 16f) continue;
+            if (!FreeSpot(x, z, 600f, 900f) || InVillage(x, z, 3f)) continue;
+            if (Mathf.Abs(x) < 1700f && Mathf.Abs(z) > FlAirport.RwyHalfLen - 600f) continue;   // pist yaklasma koridorlari bos
+            if (SampleNormal(x, z).y < 0.96f) continue;
+            // denize yakin olsun (300 m icinde su)
+            bool sea = false;
+            for (int k = 0; k < 8 && !sea; k++)
+            {
+                float b = k * 0.785f;
+                if (TerrainHeight(x + Mathf.Cos(b) * 300f, z + Mathf.Sin(b) * 300f) < 0f) sea = true;
+            }
+            if (!sea) continue;
+            BuildTown(new Vector2(x, z), Random.Range(9, 15), Random.Range(0f, 90f));
+            made++;
+        }
+    }
+
+    /// <summary>Koy / kasaba onundeki kumsallarda semsiye + sezlong kumeleri.</summary>
+    private void BuildBeaches()
+    {
+        FlMeshBuilder b = new FlMeshBuilder();
+        Color32[] cloth = { new Color32(236, 72, 60, 255), new Color32(250, 250, 246, 255), new Color32(40, 140, 220, 255), new Color32(255, 196, 40, 255), new Color32(40, 180, 120, 255) };
+        FlMat pole = new FlMat(226, 222, 214, 0.6f), bed = new FlMat(246, 244, 236, 0.7f);
+        for (int v = 0; v < _villages.Count; v++)
+        {
+            Vector3 vc = _villages[v];
+            int placed = 0;
+            for (int t = 0; t < 160 && placed < 14; t++)
+            {
+                float a = Random.value * 6.283f, r = Random.Range(vc.z * 0.6f, vc.z * 2.2f);
+                float x = vc.x + Mathf.Cos(a) * r, z = vc.y + Mathf.Sin(a) * r;
+                float h = TerrainHeight(x, z);
+                if (h < 0.7f || h > 2.4f || SampleNormal(x, z).y < 0.96f) continue;
+                if (!FreeSpot(x, z, 80f, 150f)) continue;
+                // ayni kumsalda 3-4 semsiyelik sira
+                for (int k = 0; k < 4; k++)
+                {
+                    float px = x + k * 6f, pz = z + Random.Range(-1f, 1f);
+                    float ph = TerrainHeight(px, pz);
+                    if (ph < 0.5f || ph > 2.6f) continue;
+                    Vector3 p = new Vector3(px, ph - 0.1f, pz);
+                    FlMat c = new FlMat(cloth[(v + placed + k) % cloth.Length], 0.75f);
+                    b.Cylinder(p, p + Vector3.up * 2.4f, 0.05f, 0.05f, 6, pole, false);
+                    b.Cylinder(p + Vector3.up * 2.0f, p + Vector3.up * 2.55f, 1.35f, 0.06f, 10, c, false, true);
+                    b.Box(p + new Vector3(0.9f, 0f, 0f), new Vector3(0.7f, 0.35f, 1.9f), bed);
+                    b.Box(p + new Vector3(-0.9f, 0f, 0f), new Vector3(0.7f, 0.35f, 1.9f), bed);
+                }
+                placed++;
+            }
+        }
+        if (b.Count == 0) return;
+        MeshRenderer mr = FlEnv.Spawn("Beaches", transform, Keep(b.ToMesh("Beaches")), FlEnv.LitTwoSided, 0, true);
+        mr.gameObject.isStatic = true;
     }
 
     public Vector3 SampleNormal(float x, float z)
@@ -696,6 +814,7 @@ public sealed class FlWorld : MonoBehaviour
         }
         bins.Build(transform, "Town", FlEnv.Lit, 0.16f, 0.004f, _meshes);
         BuildStreets(center, ax, az, step, used);
+        if (made > 0) _villages.Add(new Vector3(center.x, center.y, (R + 1) * step));
     }
 
     /// <summary>Kullanilan parsellerin arasindan gecen sokaklar: araziye oturan asfalt seritler + kaldirim kenari.</summary>

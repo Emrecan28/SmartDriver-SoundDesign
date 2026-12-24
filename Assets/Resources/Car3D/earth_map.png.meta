@@ -1,0 +1,676 @@
+fileFormatVersion: 2
+guid: 491e59c6f5322ab43ae9b55e314c74e5
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 1949844759500108101
+    second: earth_map_0
+  - first:
+      213: 6254730364760132030
+    second: earth_map_1
+  - first:
+      213: 9041388381334814315
+    second: earth_map_2
+  - first:
+      213: 8758128299528331418
+    second: earth_map_3
+  - first:
+      213: -6005582812539805527
+    second: earth_map_4
+  - first:
+      213: 5426042225295777208
+    second: earth_map_5
+  - first:
+      213: -8196108489938004567
+    second: earth_map_6
+  - first:
+      213: -1461773311317467387
+    second: earth_map_7
+  - first:
+      213: -9158707033338369867
+    second: earth_map_8
+  - first:
+      213: -3512484734775736925
+    second: earth_map_9
+  - first:
+      213: -9025017695346518947
+    second: earth_map_10
+  - first:
+      213: 4543707835206507015
+    second: earth_map_11
+  - first:
+      213: -6018332912969296725
+    second: earth_map_12
+  - first:
+      213: -1457485280311805942
+    second: earth_map_13
+  - first:
+      213: -4221172047294771793
+    second: earth_map_14
+  - first:
+      213: 1447886461382181933
+    second: earth_map_15
+  - first:
+      213: -2161237669406808766
+    second: earth_map_16
+  - first:
+      213: 3042424891308687454
+    second: earth_map_17
+  - first:
+      213: 2825494715338001740
+    second: earth_map_18
+  - first:
+      213: -649004655671846903
+    second: earth_map_19
+  - first:
+      213: -8709203702882122701
+    second: earth_map_20
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 1
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 1024
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 0
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 0
+  spriteTessellationDetail: -1
+  textureType: 0
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 1024
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: earth_map_0
+      rect:
+        serializedVersion: 2
+        x: 826
+        y: 492
+        width: 47
+        height: 8
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 54139216a7d3f0b10800000000000000
+      internalID: 1949844759500108101
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_1
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 479
+        width: 48
+        height: 11
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eb98065b0244dc650800000000000000
+      internalID: 6254730364760132030
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_2
+      rect:
+        serializedVersion: 2
+        x: 59
+        y: 449
+        width: 66
+        height: 38
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b6e3ec954d6797d70800000000000000
+      internalID: 9041388381334814315
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_3
+      rect:
+        serializedVersion: 2
+        x: 181
+        y: 478
+        width: 90
+        height: 13
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a90aeae294f1b8970800000000000000
+      internalID: 8758128299528331418
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_4
+      rect:
+        serializedVersion: 2
+        x: 897
+        y: 461
+        width: 127
+        height: 29
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9a0af5d3042e7aca0800000000000000
+      internalID: -6005582812539805527
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_5
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 21
+        width: 743
+        height: 452
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8bd560fc7ac2d4b40800000000000000
+      internalID: 5426042225295777208
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_6
+      rect:
+        serializedVersion: 2
+        x: 523
+        y: 267
+        width: 395
+        height: 187
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9a59ea4d0c2914e80800000000000000
+      internalID: -8196108489938004567
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_7
+      rect:
+        serializedVersion: 2
+        x: 748
+        y: 451
+        width: 113
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 50f96cc0becb6bbe0800000000000000
+      internalID: -1461773311317467387
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_8
+      rect:
+        serializedVersion: 2
+        x: 895
+        y: 396
+        width: 41
+        height: 24
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 5b8aef36a7cb5e080800000000000000
+      internalID: -9158707033338369867
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_9
+      rect:
+        serializedVersion: 2
+        x: 946
+        y: 408
+        width: 78
+        height: 40
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 3a5c5b06eb5214fc0800000000000000
+      internalID: -3512484734775736925
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_10
+      rect:
+        serializedVersion: 2
+        x: 864
+        y: 291
+        width: 160
+        height: 108
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d5491410932b0c280800000000000000
+      internalID: -9025017695346518947
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_11
+      rect:
+        serializedVersion: 2
+        x: 733
+        y: 250
+        width: 30
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 70a94a8d33e7e0f30800000000000000
+      internalID: 4543707835206507015
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_12
+      rect:
+        serializedVersion: 2
+        x: 761
+        y: 265
+        width: 12
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ba45c662a169a7ca0800000000000000
+      internalID: -6018332912969296725
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_13
+      rect:
+        serializedVersion: 2
+        x: 883
+        y: 232
+        width: 82
+        height: 45
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a0877a11cd8f5cbe0800000000000000
+      internalID: -1457485280311805942
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_14
+      rect:
+        serializedVersion: 2
+        x: 889
+        y: 258
+        width: 43
+        height: 27
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fadcf2143626b65c0800000000000000
+      internalID: -4221172047294771793
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_15
+      rect:
+        serializedVersion: 2
+        x: 969
+        y: 210
+        width: 55
+        height: 69
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d2448cdb01de71410800000000000000
+      internalID: 1447886461382181933
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_16
+      rect:
+        serializedVersion: 2
+        x: 706
+        y: 207
+        width: 61
+        height: 29
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 24560d75acdb102e0800000000000000
+      internalID: -2161237669406808766
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_17
+      rect:
+        serializedVersion: 2
+        x: 762
+        y: 28
+        width: 262
+        height: 230
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: e50c246b15dd83a20800000000000000
+      internalID: 3042424891308687454
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_18
+      rect:
+        serializedVersion: 2
+        x: 748
+        y: 170
+        width: 38
+        height: 31
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c4d0776397c263720800000000000000
+      internalID: 2825494715338001740
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_19
+      rect:
+        serializedVersion: 2
+        x: 897
+        y: 20
+        width: 49
+        height: 21
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 908da1944b54ef6f0800000000000000
+      internalID: -649004655671846903
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: earth_map_20
+      rect:
+        serializedVersion: 2
+        x: 975
+        y: 24
+        width: 34
+        height: 6
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 334c1352061b22780800000000000000
+      internalID: -8709203702882122701
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      earth_map_0: 1949844759500108101
+      earth_map_1: 6254730364760132030
+      earth_map_10: -9025017695346518947
+      earth_map_11: 4543707835206507015
+      earth_map_12: -6018332912969296725
+      earth_map_13: -1457485280311805942
+      earth_map_14: -4221172047294771793
+      earth_map_15: 1447886461382181933
+      earth_map_16: -2161237669406808766
+      earth_map_17: 3042424891308687454
+      earth_map_18: 2825494715338001740
+      earth_map_19: -649004655671846903
+      earth_map_2: 9041388381334814315
+      earth_map_20: -8709203702882122701
+      earth_map_3: 8758128299528331418
+      earth_map_4: -6005582812539805527
+      earth_map_5: 5426042225295777208
+      earth_map_6: -8196108489938004567
+      earth_map_7: -1461773311317467387
+      earth_map_8: -9158707033338369867
+      earth_map_9: -3512484734775736925
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

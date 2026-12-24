@@ -8,9 +8,9 @@ using UnityEngine;
 /// Yuksek nesneler egik kamerada ekranda yukari kayar; yolun ve arabalarin onunu kapatmasinlar diye her
 /// nesnenin "golge bolgesi" yola degmeyecek sekilde yerlestirilir (gerekirse alcaltilir / atlanir).
 /// </summary>
-public sealed class CarWorld3D : MonoBehaviour
+public sealed partial class CarWorld3D : MonoBehaviour
 {
-    public enum Theme { Park, Autumn, City, Desert, Snow, Night, Water, Parking, Beach }
+    public enum Theme { Park, Autumn, City, Desert, Snow, Night, Water, Parking, Beach, Robot, Space, Volcano, Ice }
 
     private const float K = CarView3D.K;
     private const float Cell = 0.1f;                  // maske hucresi (oyun birimi)
@@ -31,7 +31,10 @@ public sealed class CarWorld3D : MonoBehaviour
     private readonly List<Transform> _bob = new List<Transform>();
     private System.Random _rng;
     private readonly List<Rect> _taken = new List<Rect>();
+    private readonly List<Rect> _islands = new List<Rect>();
+    private bool _generated;     // 51+ bolum (kaldirim susleri daha cesitli)
     private float _finishY = 4.6f, _startY = -5f;
+    private float _finishX, _startX;
     private float _topY = 5.7f;
 
     // ------------------------------------------------------------------ tema / modeller
@@ -70,11 +73,41 @@ public sealed class CarWorld3D : MonoBehaviour
         return Hatches[s % Hatches.Length];
     }
 
-    public static void ApplyLighting(Theme t)
+    public static void ApplyLighting(Theme t, bool golden, bool generated)
     {
         // gunes sag-on-ustten: golgeler sol-yukari duser, egik bakisla uyumlu
         Vector3 sun = new Vector3(0.5f, 0.8f, -0.33f).normalized;
-        if (t == Theme.Night)
+        if (t == Theme.Robot)
+        {
+            // fabrika tavan isigi: notr, yumusak; arabalar net okunur
+            sun = new Vector3(-0.32f, 0.86f, -0.28f).normalized;
+            Shader.SetGlobalVector("_FlSunCol", new Color(1.95f, 1.92f, 1.85f));
+            Shader.SetGlobalVector("_FlSkyCol", new Color(0.3f, 0.34f, 0.42f));
+            Shader.SetGlobalVector("_FlHorizonCol", new Color(0.36f, 0.38f, 0.42f));
+            Shader.SetGlobalVector("_FlGroundCol", new Color(0.17f, 0.17f, 0.18f));
+            Shader.SetGlobalVector("_FlExposure", new Vector4(1.15f, 0f, 1f, 0f));
+        }
+        else if (t == Theme.Space)
+        {
+            // atmosfer yok: sert, beyaz gunes; golge tarafina gezegenden hafif mavi yansir
+            sun = new Vector3(-0.46f, 0.8f, -0.24f).normalized;
+            Shader.SetGlobalVector("_FlSunCol", new Color(2.05f, 1.96f, 1.84f));
+            Shader.SetGlobalVector("_FlSkyCol", new Color(0.17f, 0.21f, 0.33f));
+            Shader.SetGlobalVector("_FlHorizonCol", new Color(0.22f, 0.29f, 0.42f));
+            Shader.SetGlobalVector("_FlGroundCol", new Color(0.13f, 0.18f, 0.28f));
+            Shader.SetGlobalVector("_FlExposure", new Vector4(1.1f, 0f, 1f, 0f));
+        }
+        else if (t == Theme.Volcano)
+        {
+            // kul bulutlarinin altindan sicak isik, asagidan lav yansimasi
+            sun = new Vector3(0.42f, 0.84f, -0.34f).normalized;
+            Shader.SetGlobalVector("_FlSunCol", new Color(2f, 1.72f, 1.46f));
+            Shader.SetGlobalVector("_FlSkyCol", new Color(0.33f, 0.28f, 0.29f));
+            Shader.SetGlobalVector("_FlHorizonCol", new Color(0.46f, 0.31f, 0.25f));
+            Shader.SetGlobalVector("_FlGroundCol", new Color(0.42f, 0.17f, 0.08f));
+            Shader.SetGlobalVector("_FlExposure", new Vector4(1.12f, 0f, 1f, 0f));
+        }
+        else if (t == Theme.Night)
         {
             sun = new Vector3(-0.3f, 0.85f, 0.25f).normalized;
             Shader.SetGlobalVector("_FlSunCol", new Color(0.42f, 0.5f, 0.78f));
@@ -83,11 +116,21 @@ public sealed class CarWorld3D : MonoBehaviour
             Shader.SetGlobalVector("_FlGroundCol", new Color(0.06f, 0.06f, 0.08f));
             Shader.SetGlobalVector("_FlExposure", new Vector4(1.25f, 0f, 2.6f, 0f));
         }
-        else if (t == Theme.Autumn)
+        else if (golden)
         {
             sun = new Vector3(0.62f, 0.62f, -0.3f).normalized;
         }
-        else if (t == Theme.Snow)
+        else if (t == Theme.Ice)
+        {
+            // alcak kis gunesi: sicak isik, mavi golge; kar patlamadan kabartisi gorunsun
+            sun = new Vector3(0.6f, 0.66f, -0.36f).normalized;
+            Shader.SetGlobalVector("_FlSunCol", new Color(2f, 1.74f, 1.42f));
+            Shader.SetGlobalVector("_FlSkyCol", new Color(0.27f, 0.4f, 0.68f));
+            Shader.SetGlobalVector("_FlHorizonCol", new Color(0.42f, 0.54f, 0.74f));
+            Shader.SetGlobalVector("_FlGroundCol", new Color(0.42f, 0.5f, 0.64f));
+            Shader.SetGlobalVector("_FlExposure", new Vector4(0.74f, 0f, 0.9f, 0f));
+        }
+        else if (t == Theme.Snow || (generated && t == Theme.Beach))
         {
             Shader.SetGlobalVector("_FlExposure", new Vector4(0.82f, 0f, 0.35f, 0f));
         }
@@ -109,6 +152,7 @@ public sealed class CarWorld3D : MonoBehaviour
         go.transform.SetParent(parent, false);
         CarWorld3D w = go.AddComponent<CarWorld3D>();
         w._theme = theme;
+        w._generated = level >= GeneratedLevels.FirstLevel;
         w._rng = new System.Random(level * 7919 + 13);
         w.Generate();
         return w;
@@ -116,6 +160,8 @@ public sealed class CarWorld3D : MonoBehaviour
 
     private void OnDestroy()
     {
+        RobotCleanup();
+        ArtCleanup();
         for (int i = 0; i < _meshes.Count; i++) if (_meshes[i] != null) Destroy(_meshes[i]);
     }
 
@@ -132,8 +178,9 @@ public sealed class CarWorld3D : MonoBehaviour
 
     private void Generate()
     {
-        BuildMask();
+        if (InSpace) SpacePalette();
         ReadMarkers();
+        BuildMask();
         float mn = 99f, mx = -99f;
         for (int j = 0; j < _ny; j++)
         {
@@ -141,6 +188,7 @@ public sealed class CarWorld3D : MonoBehaviour
             if (y < _startY - 0.3f || y > _finishY + 0.6f) continue;
             for (int i = 0; i < _nx; i++) if (_road[Idx(i, j)]) { mn = Mathf.Min(mn, Cx(i)); mx = Mathf.Max(mx, Cx(i)); }
         }
+        if (Icy || Volcanic || InSpace) BindSurface();
         if (mx > mn) { RoadMinX = mn - Cell * 0.5f; RoadMaxX = mx + Cell * 0.5f; }
 
         FlMeshBuilder ground = new FlMeshBuilder();
@@ -163,15 +211,18 @@ public sealed class CarWorld3D : MonoBehaviour
         Markings(marks);
         Finish(props, marks);
         Decor(props, plants, flat);
+        if (Robotic) { RobotDetail(marks, props); RobotBackdrop(); }
 
         Spawn("Ground", ground, _theme == Theme.Water || _theme == Theme.Beach ? FlEnv.Lit : FlEnv.Lit, false);
-        Spawn("Road", road, FlEnv.Pavement, false);
+        Material ice = Icy ? IceSurface() : null;
+        Spawn("Road", road, ice != null ? ice : FlEnv.Pavement, false);
         Spawn("Curbs", curb, FlEnv.Lit, true);
         Spawn("Markings", marks, FlEnv.Overlay, false);
         Spawn("GroundDecals", flat, FlEnv.Overlay, false);
         Spawn("Props", props, FlEnv.Lit, true);
         Spawn("Plants", plants, FlEnv.LitTwoSided, true);
         if (_theme == Theme.Water || _theme == Theme.Beach) Water();
+        if (Volcanic) LavaSurface();
     }
 
     // ------------------------------------------------------------------ yol maskesi (2D duvarlardan)
@@ -206,6 +257,12 @@ public sealed class CarWorld3D : MonoBehaviour
         foreach (EdgeCollider2D e in FindObjectsByType<EdgeCollider2D>(FindObjectsSortMode.None))
         {
             if (!e.enabled || e.isTrigger || e.pointCount < 2) continue;
+            if (e.name == GeneratedLevels.IslandName)
+            {
+                Vector2 a0 = e.transform.TransformPoint(e.points[0] + e.offset), a1 = e.transform.TransformPoint(e.points[2] + e.offset);
+                _islands.Add(Rect.MinMaxRect(a0.x, a0.y, a1.x, a1.y));
+                continue;
+            }
             Vector2[] pts = e.points;
             List<Vector2> w = new List<Vector2>(pts.Length);
             for (int i = 0; i < pts.Length; i++) w.Add(e.transform.TransformPoint(pts[i] + e.offset));
@@ -239,7 +296,28 @@ public sealed class CarWorld3D : MonoBehaviour
                 for (int i = 0; i < _nx; i++)
                     _road[Idx(i, j)] = Mathf.Abs(Cx(i)) < 1.2f && Cy(j) > -5.4f;
         }
-        DistanceField();
+        // ortadaki adaciklar yol degildir
+        foreach (Rect r in _islands)
+            for (int j = 0; j < _ny; j++)
+                for (int i = 0; i < _nx; i++)
+                    if (r.Contains(new Vector2(Cx(i), Cy(j)))) _road[Idx(i, j)] = false;
+        // yol iki uctan da ekranin disina kadar surer: araba alttan girer, bitisten sonra ustten cikar (sadece gorunus)
+        Extend(_startX, _startY - 0.05f, -1);
+        Extend(_finishX, _finishY + 0.05f, 1);
+        if (Robotic) RobotMask();
+        DistanceField(_dist, true);
+    }
+
+    /// <summary>x,y noktasindaki yol genisligini dir yonunde haritanin sonuna kadar uzatir.</summary>
+    private void Extend(float x, float y, int dir)
+    {
+        int i0 = Ix(x), j0 = Iy(y);
+        if (i0 < 0 || i0 >= _nx || j0 < 0 || j0 >= _ny || !_road[Idx(i0, j0)]) return;
+        int a = i0, b = i0;
+        while (a > 0 && _road[Idx(a - 1, j0)]) a--;
+        while (b < _nx - 1 && _road[Idx(b + 1, j0)]) b++;
+        for (int j = j0; j >= 0 && j < _ny; j += dir)
+            for (int i = a; i <= b; i++) _road[Idx(i, j)] = true;
     }
 
     private static float Length(List<Vector2> l)
@@ -259,11 +337,11 @@ public sealed class CarWorld3D : MonoBehaviour
         return c;
     }
 
-    /// <summary>Yola uzaklik (hucre, 3-4 chamfer).</summary>
-    private void DistanceField()
+    /// <summary>Uzaklik haritasi (hucre, 3-4 chamfer): toRoad ise yola, degilse (yolun icinde) yol kenarina.</summary>
+    private void DistanceField(float[] _dist, bool toRoad)
     {
         const float big = 1e6f;
-        for (int k = 0; k < _dist.Length; k++) _dist[k] = _road[k] ? 0f : big;
+        for (int k = 0; k < _dist.Length; k++) _dist[k] = _road[k] == toRoad ? 0f : big;
         for (int j = 0; j < _ny; j++)
             for (int i = 0; i < _nx; i++)
             {
@@ -290,10 +368,10 @@ public sealed class CarWorld3D : MonoBehaviour
     {
         FinishLine fl = FindFirstObjectByType<FinishLine>();
         Collider2D fc = fl != null ? fl.GetComponentInChildren<Collider2D>() : null;
-        if (fc != null) _finishY = fc.bounds.min.y;
+        if (fc != null) { _finishY = fc.bounds.min.y; _finishX = fc.bounds.center.x; }
         TopDownStepMove2D p = FindFirstObjectByType<TopDownStepMove2D>();
         Collider2D pc = p != null ? p.GetComponent<Collider2D>() : null;
-        if (pc != null) _startY = pc.bounds.min.y;
+        if (pc != null) { _startY = pc.bounds.min.y; _startX = pc.bounds.center.x; }
     }
 
     // ------------------------------------------------------------------ olcu yardimcilari
@@ -340,7 +418,7 @@ public sealed class CarWorld3D : MonoBehaviour
                 case Theme.Autumn: return new Color32(132, 122, 62, 255);
                 case Theme.City: case Theme.Night: return new Color32(150, 148, 140, 255);
                 case Theme.Desert: return new Color32(214, 180, 126, 255);
-                case Theme.Snow: return new Color32(236, 240, 246, 255);
+                case Theme.Snow: case Theme.Ice: return new Color32(236, 240, 246, 255);
                 case Theme.Parking: return new Color32(104, 106, 108, 255);
                 case Theme.Beach: return new Color32(232, 212, 166, 255);
                 case Theme.Water: return new Color32(120, 116, 104, 255);
@@ -357,6 +435,7 @@ public sealed class CarWorld3D : MonoBehaviour
             {
                 case Theme.Desert: return new Color32(98, 92, 86, 255);
                 case Theme.Snow: return new Color32(78, 82, 90, 255);
+                case Theme.Volcano: return new Color32(68, 64, 68, 255);
                 case Theme.Night: return new Color32(54, 56, 62, 255);
                 case Theme.City: return new Color32(62, 64, 68, 255);
                 case Theme.Parking: return new Color32(66, 68, 72, 255);
@@ -370,9 +449,11 @@ public sealed class CarWorld3D : MonoBehaviour
     // ------------------------------------------------------------------ zemin / yol
     private void Ground(FlMeshBuilder b)
     {
+        if (Robotic) { RobotGround(b); return; }
         Color32 g = GroundCol;
         Background = g;
         FlMat m = new FlMat(g, 0.9f, 0f, 0f, FlMat.Ground);
+        if (Volcanic) { Background = new Color32(44, 14, 8, 255); return; }      // yolun disi lav (LavaSurface)
         float gy = _theme == Theme.Water ? -1.2f : -0.02f;
         if (_theme == Theme.Water)
         {
@@ -389,13 +470,13 @@ public sealed class CarWorld3D : MonoBehaviour
             b.Quad(W(gx1, Y0 - 6f, gy), W(gx1, Y1 + 6f, gy), W(gx1 + 1.2f, Y1 + 6f, -1.4f), W(gx1 + 1.2f, Y0 - 6f, -1.4f), bed);
             b.Quad(W(gx1 + 1.2f, Y0 - 6f, -1.4f), W(gx1 + 1.2f, Y1 + 6f, -1.4f), W(X1 + 8f, Y1 + 6f, -1.4f), W(X1 + 8f, Y0 - 6f, -1.4f), bed);
         }
-        if (_theme == Theme.Park || _theme == Theme.Autumn || _theme == Theme.Snow || _theme == Theme.Desert || _theme == Theme.Beach)
+        if (_theme == Theme.Park || _theme == Theme.Autumn || _theme == Theme.Snow || Icy || _theme == Theme.Desert || _theme == Theme.Beach)
         {
             for (int k = 0; k < 40; k++)
             {
                 float x = Rr(X0, X1), y = Rr(Y0, Y1);
                 if (DistAt(x, y) < 6f || x > _shoreX - 0.5f) continue;
-                Color32 c = FlMat.Mix(g, _theme == Theme.Snow ? new Color32(214, 222, 236, 255) : _theme == Theme.Desert || _theme == Theme.Beach ? new Color32(196, 160, 110, 255) : new Color32(70, 118, 50, 255), Rr(0.3f, 0.7f));
+                Color32 c = FlMat.Mix(g, _theme == Theme.Snow || Icy ? new Color32(214, 222, 236, 255) : _theme == Theme.Desert || _theme == Theme.Beach ? new Color32(196, 160, 110, 255) : new Color32(70, 118, 50, 255), Rr(0.3f, 0.7f));
                 Blob(b, x, y, Rr(0.5f, 1.4f), gy + 0.008f, new FlMat(c, 0.9f, 0f, 0f, FlMat.Ground));
             }
         }
@@ -418,6 +499,7 @@ public sealed class CarWorld3D : MonoBehaviour
 
     private void Road(FlMeshBuilder b)
     {
+        if (Robotic) { RobotRoad(b); return; }
         FlMat m = new FlMat(Asphalt, 0.85f, 0f, 0f, FlMat.Ground);
         for (int j = 0; j < _ny; j++)
         {
@@ -431,6 +513,7 @@ public sealed class CarWorld3D : MonoBehaviour
                 b.Quad(W(x0, y0), W(x0, y1), W(x1, y1), W(x1, y0), m);
             }
         }
+        if (Icy) return;                        // catlak, derinlik ve kar golgelendiricide (Ice.shader)
         // asfalt yamalari / lastik izleri (koyu, ince)
         FlMat patch = new FlMat(FlMat.Mix(Asphalt, new Color32(30, 30, 32, 255), 0.35f), 0.9f, 0f, 0f, FlMat.Ground);
         for (int k = 0; k < 26; k++)
@@ -444,20 +527,31 @@ public sealed class CarWorld3D : MonoBehaviour
     /// <summary>Bordur (1 hucre) + kaldirim (sehir temalarinda 3 hucre daha); yukseltilmis bloklar ve yan yuzler.</summary>
     private void Curbs(FlMeshBuilder b)
     {
-        int walk = Urban ? 4 : (_theme == Theme.Beach ? 2 : 1);
+        int walk = Urban ? 4 : (_theme == Theme.Beach || Volcanic ? 2 : 1);
         float h = _theme == Theme.Water ? 0.22f : 0.15f;
         FlMat curb = new FlMat(_theme == Theme.Snow ? new Color32(206, 210, 216, 255) : new Color32(196, 194, 188, 255), 0.75f, 0f, 0f, FlMat.Ground);
         FlMat side = new FlMat(new Color32(168, 165, 158, 255), 0.85f, 0f, 0f, FlMat.Ground);
         FlMat walkM = new FlMat(_theme == Theme.Beach ? new Color32(226, 206, 168, 255) : _theme == Theme.Night ? new Color32(120, 118, 114, 255) : new Color32(172, 166, 156, 255), 0.85f, 0f, 0f, FlMat.Ground);
-        float bottom = _theme == Theme.Water ? -1.4f : -0.02f;
+        if (Icy) { SnowField(b); return; }
+        if (Robotic) { curb = InSpace ? new FlMat(166, 178, 202, 0.45f, 0.1f) : Steel; side = DarkSteel; }
+        if (Volcanic) { curb = new FlMat(124, 112, 110, 0.9f, 0f, 0f, FlMat.Ground); side = BasaltDark; walkM = Basalt; }
+        float bottom = _theme == Theme.Water ? -1.4f : Volcanic ? -4.2f : -0.02f;
         for (int j = 1; j < _ny - 1; j++)
             for (int i = 1; i < _nx - 1; i++)
             {
                 float d = _dist[Idx(i, j)];
+                if (Volcanic && d > walk + 0.5f && _islands.Exists(r => r.Contains(new Vector2(Cx(i), Cy(j)))))
+                {
+                    // adacigin ici: lav degil, kaya zemin
+                    float ax = X0 + i * Cell, ay = Y0 + j * Cell;
+                    b.Quad(W(ax, ay, 0.04f), W(ax, ay + Cell, 0.04f), W(ax + Cell, ay + Cell, 0.04f), W(ax + Cell, ay, 0.04f), BasaltDark);
+                    continue;
+                }
                 if (d <= 0f || d > walk + 0.5f) continue;
+                if (Robotic && OnRim(Cx(i), Cy(j))) continue;   // tablanin celik cemberi
                 bool isCurb = d < 1.5f;
                 float x0 = X0 + i * Cell, x1 = x0 + Cell, y0 = Y0 + j * Cell, y1 = y0 + Cell;
-                FlMat top = isCurb ? curb : walkM;
+                FlMat top = Volcanic ? VolcanoStone(i, j, isCurb) : isCurb ? curb : walkM;
                 b.Quad(W(x0, y0, h), W(x0, y1, h), W(x1, y1, h), W(x1, y0, h), top);
                 // yan yuzler: komsu yol ise (bordur yuzu, 0..h), dis taraf ise (h..zemin)
                 Side(b, i - 1, j, W(x0, y0, h), W(x0, y1, h), Vector3.left, side, bottom, walk);
@@ -483,6 +577,8 @@ public sealed class CarWorld3D : MonoBehaviour
     {
         FlMat white = new FlMat(236, 236, 230, 0.6f);
         FlMat yellow = new FlMat(250, 206, 56, 0.6f);
+        if (Icy) white = IceLine;
+        FlMat center = Robotic ? Paint : white, park = Robotic ? PaintDim : white;
         float lift = 0.004f;
 
         // kenar cizgisi: bordurden 0.06 birim iceride
@@ -492,6 +588,8 @@ public sealed class CarWorld3D : MonoBehaviour
                 if (!_road[Idx(i, j)]) continue;
                 float x0 = X0 + i * Cell, y0 = Y0 + j * Cell;
                 if (Cy(j) > _finishY + 0.6f || Cy(j) < _startY - 0.4f) continue;
+                if (Icy) continue;              // buzun kenarini kar cizer
+                if (Robotic) { PlateEdge(b, i, j, lift, InSpace ? PaintDim : Paint); continue; }
                 if (!_road[Idx(i - 1, j)]) Strip(b, x0 + 0.05f, y0, x0 + 0.085f, y0 + Cell, lift, white);
                 if (!_road[Idx(i + 1, j)]) Strip(b, x0 + Cell - 0.085f, y0, x0 + Cell - 0.05f, y0 + Cell, lift, white);
                 if (!_road[Idx(i, j - 1)]) Strip(b, x0, y0 + 0.05f, x0 + Cell, y0 + 0.085f, lift, white);
@@ -499,10 +597,12 @@ public sealed class CarWorld3D : MonoBehaviour
             }
 
         // orta kesik cizgi (dikey ana yol)
-        for (float y = _startY + 0.5f; y < _finishY - 0.35f; y += 0.75f)
+        for (float y = _startY + 0.5f - 0.75f * 10f; y < Y1 - 0.5f; y += 0.75f)
         {
+            if ((y < _startY && y + 0.42f > _startY - 0.3f) || (y < _finishY + 0.1f && y + 0.42f > _finishY - 0.3f)) continue;   // damali cizgilerin ustune gelmesin
             if (!RoadAt(0f, y) || !RoadAt(0f, y + 0.45f) || DistAt(0.35f, y) > 0f || DistAt(-0.35f, y) > 0f) continue;
-            Strip(b, -0.018f, y, 0.018f, y + 0.42f, lift, white);
+            if (Robotic && (OnRim(0f, y) || OnRim(0f, y + 0.42f))) continue;
+            Strip(b, -0.018f, y, 0.018f, y + 0.42f, lift, center);
         }
 
         // park yerleri: arabalarin baslangic kutularinin etrafinda
@@ -511,8 +611,8 @@ public sealed class CarWorld3D : MonoBehaviour
             BoxCollider2D box = c.GetComponent<BoxCollider2D>();
             if (box == null) continue;
             Bounds bb = box.bounds;
-            bool lng = Mathf.Max(bb.size.x, bb.size.y) > 1.42f;
-            FlMat lm = lng ? yellow : white;
+            // tum park yerleri ayni (beyaz): renkli cerceve oyuncuya "once bunu oyna" gibi yanlis bir ipucu veriyordu
+            FlMat lm = park;
             float e = 0.07f, t = 0.028f;
             float x0 = bb.min.x - e, x1 = bb.max.x + e, y0 = bb.min.y - e, y1 = bb.max.y + e;
             Strip(b, x0, y0, x1, y0 + t, lift, lm);
@@ -574,6 +674,7 @@ public sealed class CarWorld3D : MonoBehaviour
         FlMat pole = new FlMat(230, 232, 236, 0.35f, 0.6f);
         FlMat w = new FlMat(244, 244, 240, 0.5f), k = new FlMat(22, 22, 24, 0.5f);
         FlMat red = new FlMat(220, 36, 30, 0.45f, 0f, 0.4f);
+        if (Robotic) { pole = Steel; red = Orange; }
         foreach (float x in new[] { xl, xr })
         {
             props.Cylinder(W(x, yc, 0f), W(x, yc, hgt), 0.16f, 0.14f, 12, pole);
@@ -590,23 +691,40 @@ public sealed class CarWorld3D : MonoBehaviour
                 Vector3 c = new Vector3(xl * K + (i + 0.5f) * cw, hgt - 0.85f + r * 0.4f, yc * K - 0.12f);
                 props.Box(c, new Vector3(cw, 0.4f, 0.02f), ((i + r) & 1) == 0 ? w : k);
             }
+        if (!Robotic) return;
+        // tabla ters donunce kemerin arkasi one gelir: iki yuzu de ayni olsun
+        for (int i = 0; i < n; i++)
+            for (int r = 0; r < 2; r++)
+                props.Box(new Vector3(xl * K + (i + 0.5f) * cw, hgt - 0.85f + r * 0.4f, yc * K + 0.12f), new Vector3(cw, 0.4f, 0.02f), ((i + r) & 1) == 0 ? w : k);
     }
 
     // ------------------------------------------------------------------ cevre (temaya gore)
     private void Decor(FlMeshBuilder props, FlMeshBuilder plants, FlMeshBuilder flat)
     {
+        Islands(props, plants);
         switch (_theme)
         {
+            case Theme.Robot:
+            case Theme.Space:
+                break;      // makineler RobotDetail icinde
             case Theme.City:
             case Theme.Night:
                 Buildings(props);
                 StreetTrees(plants, props);
                 Lamps(props);
-                Scatter(props, plants, flat, 0.9f, Bench);
+                if (_generated) Scatter(props, plants, flat, 0.9f, CityProp); else Scatter(props, plants, flat, 0.9f, Bench);
                 break;
             case Theme.Parking:
                 ParkingLot(props, flat);
                 Lamps(props);
+                break;
+            case Theme.Volcano:
+                VolcanoRim(props);
+                Scatter(props, plants, flat, 0.62f, VolcanoProp);
+                break;
+            case Theme.Ice:
+                IceLanterns(props);
+                Scatter(props, plants, flat, 0.72f, IceProp);
                 break;
             case Theme.Desert:
                 Scatter(props, plants, flat, 1.0f, DesertProp);
@@ -629,6 +747,137 @@ public sealed class CarWorld3D : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Yol ortasindaki adaciklarin susu (temaya gore). Nesneler, egik kamerada adacigin ustundeki yolu
+    /// kapatmayacak kadar alcak tutulur.
+    /// </summary>
+    private void Islands(FlMeshBuilder props, FlMeshBuilder plants)
+    {
+        foreach (Rect r in _islands)
+        {
+            bool alongX = r.width > r.height;
+            float len = Mathf.Max(r.width, r.height), wid = Mathf.Min(r.width, r.height);
+            int n = Mathf.Max(1, Mathf.RoundToInt((len - 0.1f) / 0.36f));
+            for (int k = 0; k < n; k++)
+            {
+                float t = -len * 0.5f + len * (k + 0.5f) / n;
+                float x = r.center.x + (alongX ? t : 0f), y = r.center.y + (alongX ? 0f : t);
+                float max = Mathf.Max(0.35f, (r.yMax - y) * K / CarView3D.Shear);   // en fazla yukseklik (m)
+                Vector3 p = W(x, y, Urban ? 0.15f : Icy ? SnowH(x, y) - 0.08f : 0.02f);
+                if (wid < 0.35f)
+                {
+                    // ince refuj: reflektorlu dubalar
+                    float h = Mathf.Min(0.8f, max);
+                    props.Cylinder(p, p + Vector3.up * h, 0.12f, 0.1f, 8, new FlMat(240, 120, 30, 0.5f));
+                    props.Cylinder(p + Vector3.up * h * 0.55f, p + Vector3.up * h * 0.75f, 0.125f, 0.115f, 8, new FlMat(245, 245, 245, 0.4f));
+                    continue;
+                }
+                IslandItem(props, plants, p, k, Mathf.Min(1.1f, wid * K * 0.32f), max);
+            }
+        }
+    }
+
+    private void IslandItem(FlMeshBuilder props, FlMeshBuilder plants, Vector3 p, int k, float rad, float max)
+    {
+        float s = Mathf.Min(rad, max * 0.55f);
+        switch (_theme)
+        {
+            case Theme.Volcano:
+                for (int q = 0; q < 3; q++)
+                {
+                    float a = q * 2.1f + k, h = Mathf.Min(1f, max * 0.8f) * (1f - q * 0.25f);
+                    Rock(props, p + new Vector3(Mathf.Cos(a) * s * 0.42f, 0.05f, Mathf.Sin(a) * s * 0.42f), new Vector3(s * 0.62f, h, s * 0.6f), RockSide, RockTop, 0f, 6, 4);
+                }
+                return;
+            case Theme.Robot:
+            case Theme.Space:
+                RobotIsland(props, p, k, s, max);
+                return;
+            case Theme.Desert:
+                if ((k & 1) == 0)
+                    props.Sphere(p + Vector3.up * s * 0.3f, new Vector3(s, s * 0.7f, s * 0.85f), 8, 5, new FlMat(176, 126, 84, 0.95f), 0.4f);
+                else
+                {
+                    float h = Mathf.Min(2.2f, max * 0.9f);
+                    FlMat g = new FlMat(new Color32(82, 128, 66, 255), 0.75f, 0f, 0f, FlMat.Plant);
+                    plants.Cylinder(p, p + Vector3.up * h, 0.26f, 0.22f, 9, g);
+                    plants.Sphere(p + Vector3.up * h, Vector3.one * 0.22f, 8, 5, g);
+                }
+                return;
+            case Theme.Snow:
+            case Theme.Ice:
+                if ((k & 1) == 0)
+                {
+                    // kucuk cam
+                    float th = Mathf.Min(2.4f, max * 0.95f);
+                    if (Icy) { Fir(props, plants, p, Mathf.Min(th, s * 3.2f), FirCol, true); return; }
+                    FlMat fir = new FlMat(new Color32(44, 96, 58, 255), 0.85f, 0f, 0f, FlMat.Plant);
+                    plants.Cylinder(p, p + Vector3.up * th * 0.65f, s, s * 0.25f, 9, fir);
+                    plants.Cylinder(p + Vector3.up * th * 0.45f, p + Vector3.up * th, s * 0.7f, 0.02f, 9, fir);
+                    return;
+                }
+                props.Sphere(p, new Vector3(s * 1.1f, s * 0.7f, s), 10, 6, new FlMat(246, 248, 252, 0.7f), 0.3f);
+                return;
+            case Theme.Beach:
+                if ((k & 1) == 0)
+                {
+                    props.Sphere(p + Vector3.up * s * 0.25f, new Vector3(s, s * 0.6f, s * 0.8f), 8, 5, new FlMat(188, 178, 160, 0.95f), 0.4f);
+                    return;
+                }
+                break;
+        }
+        // calilar ve cicekler
+        Color32 leaf = _theme == Theme.Autumn ? new Color32(206, 112, 36, 255) : _theme == Theme.Night ? new Color32(48, 92, 52, 255) : new Color32(66, 130, 48, 255);
+        plants.Sphere(p + Vector3.up * s * 0.6f, new Vector3(s, s * 0.8f, s), 9, 6, new FlMat(leaf, 0.85f, 0f, 0f, FlMat.Plant), 0.5f);
+        Color32[] cols = { new Color32(240, 70, 90, 255), new Color32(250, 210, 60, 255), new Color32(246, 246, 250, 255), new Color32(176, 96, 224, 255) };
+        FlMat fm = new FlMat(cols[k % cols.Length], 0.7f, 0f, 0f, FlMat.Plant);
+        for (int q = 0; q < 5; q++)
+        {
+            float a = q * 1.2566f + k;
+            plants.Sphere(p + new Vector3(Mathf.Cos(a) * s * 0.8f, s * 0.85f, Mathf.Sin(a) * s * 0.8f), Vector3.one * s * 0.2f, 6, 4, fm);
+        }
+    }
+
+    /// <summary>Kaldirim susu (51+): ciceklik, kucuk agac, bufe ve seyrek bank; bos yer de birakir.</summary>
+    private void CityProp(FlMeshBuilder props, FlMeshBuilder plants, FlMeshBuilder flat, float x, float y)
+    {
+        float v = R01();
+        if (v < 0.3f) return;
+        if (v < 0.42f) { Bench(props, plants, flat, x, y); return; }
+        if (v < 0.62f)
+        {
+            Tree(props, plants, x, y, Rr(0.5f, 0.75f), _theme == Theme.Night ? new Color32(52, 98, 56, 255) : new Color32(84, 146, 60, 255), 0);
+            return;
+        }
+        if (v < 0.9f)
+        {
+            // ciceklik
+            if (!Clear(x - 0.32f, x + 0.32f, y - 0.16f, y + 0.16f, 1.1f, 2f)) return;
+            Vector3 p = W(x, y);
+            props.Box(p, new Vector3(2.1f, 0.5f, 0.95f), new FlMat(150, 98, 66, 0.85f));
+            props.Box(p + Vector3.up * 0.5f, new Vector3(1.85f, 0.05f, 0.7f), new FlMat(74, 52, 38, 0.95f));
+            Color32[] cols = { new Color32(240, 70, 90, 255), new Color32(250, 210, 60, 255), new Color32(246, 246, 250, 255), new Color32(176, 96, 224, 255) };
+            FlMat f = new FlMat(cols[_rng.Next(cols.Length)], 0.7f, 0f, 0f, FlMat.Plant), g = new FlMat(new Color32(66, 124, 48, 255), 0.85f, 0f, 0f, FlMat.Plant);
+            for (int k = 0; k < 5; k++)
+            {
+                Vector3 c = p + new Vector3(-0.72f + k * 0.36f, 0.62f, (k & 1) == 0 ? 0.12f : -0.12f);
+                plants.Sphere(c, Vector3.one * 0.25f, 6, 4, g);
+                plants.Sphere(c + new Vector3(0f, 0.2f, -0.08f), Vector3.one * 0.14f, 6, 4, f);
+            }
+            _taken.Add(new Rect(x - 0.35f, y - 0.2f, 0.7f, 0.4f));
+            return;
+        }
+        // bufe
+        if (!Clear(x - 0.4f, x + 0.4f, y - 0.35f, y + 0.35f, 2.8f, 2f)) return;
+        Vector3 q = W(x, y);
+        Color32 roof = R01() < 0.5f ? new Color32(214, 60, 52, 255) : new Color32(38, 132, 150, 255);
+        props.Box(q, new Vector3(2.1f, 2.1f, 1.7f), new FlMat(236, 228, 210, 0.8f));
+        props.Box(q + new Vector3(0f, 0.9f, -0.86f), new Vector3(1.6f, 0.8f, 0.06f), new FlMat(60, 70, 84, 0.3f, 0.2f));
+        props.Box(q + new Vector3(0f, 2.1f, -0.15f), new Vector3(2.6f, 0.22f, 2.3f), new FlMat(roof, 0.7f));
+        for (int k = 0; k < 3; k++) props.Box(q + new Vector3(-0.87f + k * 0.87f, 2.33f, -0.15f), new Vector3(0.36f, 0.03f, 2.3f), new FlMat(246, 244, 238, 0.7f));
+        _taken.Add(new Rect(x - 0.45f, y - 0.4f, 0.9f, 0.8f));
+    }
+
     private delegate void PropFn(FlMeshBuilder props, FlMeshBuilder plants, FlMeshBuilder flat, float x, float y);
 
     /// <summary>Bos alanlara jitterli izgarayla nesne serpistirir (yol ve egik kamera kurallarina uyarak).</summary>
@@ -638,6 +887,7 @@ public sealed class CarWorld3D : MonoBehaviour
             for (float x = X0 + 0.5f; x < X1 - 0.5f; x += spacing)
             {
                 float px = x + Rr(-0.35f, 0.35f) * spacing, py = y + Rr(-0.35f, 0.35f) * spacing;
+                if ((Icy || Volcanic) && (Mathf.Abs(px) > 5f || py < _startY - 3.5f || py > _finishY + 6.5f)) continue;      // ekrana hic girmeyen yer: bosuna cizilmesin
                 if (DistAt(px, py) < (Urban ? 6.5f : 3.5f)) continue;
                 if (Overlaps(new Rect(px - 0.3f, py - 0.3f, 0.6f, 0.6f))) continue;
                 fn(props, plants, flat, px, py);
@@ -726,6 +976,13 @@ public sealed class CarWorld3D : MonoBehaviour
         else Bench(props, plants, flat, x, y);
     }
 
+    /// <summary>Zemin lekesi; yola tasmayacak kadar kucultulur.</summary>
+    private void Patch(FlMeshBuilder flat, float x, float y, float r, FlMat m)
+    {
+        r = Mathf.Min(r, (DistAt(x, y) - 2f) * Cell);
+        if (r > 0.2f) Blob(flat, x, y, r, 0.004f, m);
+    }
+
     private void Bench(FlMeshBuilder props, FlMeshBuilder plants, FlMeshBuilder flat, float x, float y)
     {
         if (!Clear(x - 0.25f, x + 0.25f, y - 0.1f, y + 0.1f, 1.0f, 2f)) return;
@@ -775,7 +1032,7 @@ public sealed class CarWorld3D : MonoBehaviour
             _taken.Add(new Rect(x - 0.35f, y - 0.25f, 0.7f, 0.5f));
         }
         else if (v < 0.85f) Bush(plants, x, y, new Color32(140, 128, 70, 255), Rr(0.5f, 0.8f));
-        else Blob(flat, x, y, Rr(0.4f, 0.9f), 0.004f, new FlMat(198, 160, 108, 0.95f, 0f, 0f, FlMat.Ground));
+        else Patch(flat, x, y, Rr(0.4f, 0.9f), new FlMat(198, 160, 108, 0.95f, 0f, 0f, FlMat.Ground));
     }
 
     private void SnowProp(FlMeshBuilder props, FlMeshBuilder plants, FlMeshBuilder flat, float x, float y)
@@ -796,7 +1053,7 @@ public sealed class CarWorld3D : MonoBehaviour
             _taken.Add(new Rect(x - 0.2f, y - 0.2f, 0.4f, 0.4f));
         }
         else if (v < 0.85f) Bush(plants, x, y, new Color32(232, 238, 246, 255), Rr(0.7f, 1.1f));
-        else Blob(flat, x, y, Rr(0.4f, 1f), 0.004f, new FlMat(216, 226, 240, 0.8f, 0f, 0f, FlMat.Ground));
+        else Patch(flat, x, y, Rr(0.4f, 1f), new FlMat(216, 226, 240, 0.8f, 0f, 0f, FlMat.Ground));
     }
 
     private void BeachProp(FlMeshBuilder props, FlMeshBuilder plants, FlMeshBuilder flat, float x, float y)
@@ -1070,6 +1327,8 @@ public sealed class CarWorld3D : MonoBehaviour
     /// <summary>Kucuk canlilik: tekneler dalgada sallanir.</summary>
     public void Tick(float t)
     {
+        if (Robotic) RobotTick(t);
+        if (Volcanic) VolcanoTick();
         for (int i = 0; i < _bob.Count; i++)
         {
             Transform b = _bob[i];

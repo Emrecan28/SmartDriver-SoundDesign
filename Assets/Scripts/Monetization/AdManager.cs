@@ -379,10 +379,13 @@ public sealed class AdManager : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ banner
+    /// <summary>No Ads satin alindi / geri yuklendi: banner varsa hemen kalkar (gecis reklami AdFrequencyLimiter'da kesilir).</summary>
+    public static void OnAdsRemoved() { if (Instance != null) Instance.RefreshBanner(true); }
+
     private void RefreshBanner(bool force)
     {
         if (Provider == null || !Provider.IsInitialized || Config == null) return;
-        bool want = Config.adsEnabled && Config.bannerEnabled && !ConsentManager.IsChild &&
+        bool want = Config.adsEnabled && Config.bannerEnabled && !StoreCatalog.HasNoAds && !ConsentManager.IsChild &&
                     (!Config.bannerMenusOnly || PlayerSessionAnalytics.Context == PlayContext.Menu);
         if (want == _bannerVisible && !force) return;
         _bannerVisible = want;

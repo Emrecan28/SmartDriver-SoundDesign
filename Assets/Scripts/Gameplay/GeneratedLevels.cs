@@ -4,9 +4,10 @@ using UnityEngine;
 
 /// <summary>
 /// Bilgisayarla uretilip cozucuyle dogrulanan bolumler (51 ve sonrasi).
-/// Her bolum mevcut 50 haritadan birinin sahnesini kullanir: sahne acilinca oradaki arabalar gizlenir,
+/// Her bolum mevcut haritalardan birinin sahnesini kullanir: sahne acilinca oradaki arabalar gizlenir,
 /// Resources/Puzzle/levels.txt dosyasindaki dizilim ayni arabalardan kopyalanarak kurulur.
-/// Satir bicimi:  harita;hamleSiniri;enKisaCozum;x,y,yon x,y,yon ...   (yon: 0 yukari, 1 sag, 2 asagi, 3 sol)
+/// Satir bicimi:  harita;hamleSiniri;cozum;x,y,yon ...;engeller;ortam;yol   (yon: 0 yukari, 1 sag, 2 asagi, 3 sol)
+/// Yol verilmisse haritanin yol kenarlari bolume ozel sekille degistirilir (ApplyRoad); 3D dunya da ona gore kurulur.
 /// </summary>
 public static class GeneratedLevels
 {
@@ -18,6 +19,8 @@ public static class GeneratedLevels
         public int Map, Limit, Moves;
         public Vector3[] Cars; // x, y, yon
         public List<PuzzleObstacle.Spec> Obstacles;
+        public string Look;       // ortam: park, city, ... [golden]
+        public RoadShape Road;    // bolume ozel yol; yoksa haritanin kendi yolu
     }
 
     private static List<Lvl> _levels;
@@ -94,7 +97,9 @@ public static class GeneratedLevels
                 Limit = int.Parse(p[1], ci),
                 Moves = int.Parse(p[2], ci),
                 Cars = cars.ToArray(),
-                Obstacles = obs
+                Obstacles = obs,
+                Look = p.Length >= 6 ? p[5].Trim() : null,
+                Road = p.Length >= 7 && p[6].Length > 0 ? ParseRoad(p[6]) : null
             });
         }
     }
@@ -111,6 +116,8 @@ public static class GeneratedLevels
 
         PuzzleCarController[] scene = Object.FindObjectsByType<PuzzleCarController>(FindObjectsSortMode.InstanceID);
         if (scene.Length == 0) return;
+
+        if (lv.Road != null) ApplyRoad(lv.Road);
 
         // kalip: normal boy arabalar (buyuk kamyonlar dizilimde kullanilmiyor)
         List<PuzzleCarController> tpl = new List<PuzzleCarController>();
@@ -174,6 +181,155 @@ public static class GeneratedLevels
             PuzzleObstacle.BuildAll(lv.Obstacles, wallLayer);
         }
         Physics2D.SyncTransforms();
+    }
+
+    // ------------------------------------------------------------------ bolume ozel yol ve gorunum
+    /// <summary>Yolun iki kenari (asagidan yukari) ve ortadaki adaciklar, dunya birimi.</summary>
+    public sealed class RoadShape
+    {
+        public Vector2[] Left, Right;
+        public List<Rect> Islands = new List<Rect>();
+    }
+
+    /// <summary>Adacik carpisicilarinin adi (3D dunya yol maskesinden bunlari cikarir).</summary>
+    public const string IslandName = "RoadIsland";
+
+    /// <summary>Bicim: sol kenar|sag kenar|adaciklar   (kenar: "x,y x,y ...", adacik: "x0,y0,x1,y1 ...")</summary>
+    public static RoadShape ParseRoad(string s)
+    {
+        string[] p = s.Split('|');
+        if (p.Length < 2) return null;
+        RoadShape r = new RoadShape { Left = ParsePoints(p[0]), Right = ParsePoints(p[1]) };
+        if (p.Length > 2 && p[2].Length > 0)
+            foreach (string o in p[2].Split(' '))
+            {
+                string[] v = o.Split(',');
+                if (v.Length < 4) continue;
+                CultureInfo ci = CultureInfo.InvariantCulture;
+                r.Islands.Add(Rect.MinMaxRect(float.Parse(v[0], ci), float.Parse(v[1], ci), float.Parse(v[2], ci), float.Parse(v[3], ci)));
+            }
+        return r.Left.Length > 1 && r.Right.Length > 1 ? r : null;
+    }
+
+    private static Vector2[] ParsePoints(string s)
+    {
+        string[] t = s.Split(' ');
+        Vector2[] pts = new Vector2[t.Length];
+        for (int i = 0; i < t.Length; i++)
+        {
+            string[] v = t[i].Split(',');
+            pts[i] = new Vector2(float.Parse(v[0], CultureInfo.InvariantCulture), float.Parse(v[1], CultureInfo.InvariantCulture));
+        }
+        return pts;
+    }
+
+    /// <summary>Uretilen bolumun ortami (harita sahnesinden bagimsiz). Yoksa false.</summary>
+    public static bool TryLook(int level, out string theme, out bool golden)
+    {
+        theme = null;
+        golden = false;
+        if (!IsGenerated(level) || string.IsNullOrEmpty(Levels[level - FirstLevel].Look)) return false;
+        string[] t = Levels[level - FirstLevel].Look.Split(' ');
+        theme = t[0];
+        golden = System.Array.IndexOf(t, "golden") > 0;
+        return true;
+    }
+
+    /// <summary>Robotik platform bolumu mu: oyun sirasinda platform 180 derece doner (BoardSpin).</summary>
+    public static bool Spins(int level) =>
+        IsGenerated(level) && Levels[level - FirstLevel].Look is string s && System.Array.IndexOf(s.Split(' '), "spin") > 0;
+
+    /// <summary>Buz pisti bolumu mu: oyuncunun arabasi engele kadar kayar.</summary>
+    public static bool IsIce(int level) => TryLook(level, out string look, out _) && look == "ice";
+
+    /// <summary>Volkan bolumu mu: her hamle lavi yukseltir, hamle bitince lav yola tasar.</summary>
+    public static bool IsVolcano(int level) => TryLook(level, out string look, out _) && look == "volcano";
+
+    /// <summary>Sahnedeki iki yol kenarini bolumun kendi yoluyla degistirir, adaciklari ekler.</summary>
+    private static void ApplyRoad(RoadShape road)
+    {
+        List<EdgeCollider2D> edges = new List<EdgeCollider2D>();
+        foreach (EdgeCollider2D e in Object.FindObjectsByType<EdgeCollider2D>(FindObjectsSortMode.InstanceID))
+            if (e.enabled && !e.isTrigger) edges.Add(e);
+        if (edges.Count < 2) { Debug.LogError("[GeneratedLevels] sahnede yol kenari yok"); return; }
+        SetEdge(edges[0], road.Left);
+        SetEdge(edges[1], road.Right);
+        for (int i = 2; i < edges.Count; i++) edges[i].enabled = false;
+        foreach (Rect r in road.Islands)
+        {
+            GameObject go = new GameObject(IslandName);
+            go.layer = edges[0].gameObject.layer;
+            go.transform.position = new Vector3(r.center.x, r.center.y, 0f);
+            Vector2 h = r.size * 0.5f;
+            go.AddComponent<EdgeCollider2D>().points = new[]
+            {
+                new Vector2(-h.x, -h.y), new Vector2(h.x, -h.y), new Vector2(h.x, h.y), new Vector2(-h.x, h.y), new Vector2(-h.x, -h.y)
+            };
+        }
+    }
+
+    private static void SetEdge(EdgeCollider2D e, Vector2[] world)
+    {
+        Vector2[] local = new Vector2[world.Length];
+        for (int i = 0; i < world.Length; i++) local[i] = (Vector2)e.transform.InverseTransformPoint(world[i]) - e.offset;
+        e.points = local;
+    }
+
+    /// <summary>
+    /// 3D gorunum kullanilamiyorsa (2D yedek): haritanin boyali resmi bu bolumun yoluna uymaz, yerine sade bir yol cizilir.
+    /// </summary>
+    public static void PaintFallbackMap()
+    {
+        int level = LevelProgression.GetCurrentLevel();
+        if (!IsGenerated(level)) return;
+        RoadShape road = Levels[level - FirstLevel].Road;
+        if (road == null) return;
+        SpriteRenderer map = null;
+        foreach (SpriteRenderer sr in Object.FindObjectsByType<SpriteRenderer>(FindObjectsSortMode.None))
+            if (sr.sprite != null && sr.bounds.size.x > 6f && (map == null || sr.bounds.size.x > map.bounds.size.x)) map = sr;
+        if (map == null) return;
+
+        TryLook(level, out string theme, out _);
+        Color32 ground = theme == "snow" || theme == "ice" ? new Color32(232, 238, 246, 255) : theme == "desert" || theme == "beach" ? new Color32(222, 192, 140, 255)
+            : theme == "park" ? new Color32(96, 150, 74, 255) : theme == "autumn" ? new Color32(150, 132, 66, 255) : theme == "robot" || theme == "space" ? new Color32(94, 100, 111, 255) : theme == "volcano" ? new Color32(120, 44, 24, 255) : new Color32(140, 142, 146, 255);
+        Color32 asphalt = new Color32(70, 72, 78, 255), curb = new Color32(232, 230, 222, 255);
+        Bounds b = map.bounds;
+        const float cell = 0.05f;
+        int w = Mathf.CeilToInt(b.size.x / cell), h = Mathf.CeilToInt(b.size.y / cell);
+        bool[] on = new bool[w * h];
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++) on[j * w + i] = OnRoad(road, b.min.x + (i + 0.5f) * cell, b.min.y + (j + 0.5f) * cell);
+        Color32[] px = new Color32[w * h];
+        for (int j = 0; j < h; j++)
+            for (int i = 0; i < w; i++)
+            {
+                int k = j * w + i;
+                bool edge = !on[k] && ((i > 0 && on[k - 1]) || (i < w - 1 && on[k + 1]) || (j > 0 && on[k - w]) || (j < h - 1 && on[k + w]));
+                px[k] = on[k] ? asphalt : edge ? curb : ground;
+                // bitis cizgisi (damali)
+                float wy = b.min.y + (j + 0.5f) * cell;
+                if (on[k] && wy > 4.6f && wy < 4.9f) px[k] = (i / 3 + j / 3) % 2 == 0 ? new Color32(245, 245, 245, 255) : new Color32(20, 20, 22, 255);
+            }
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        tex.SetPixels32(px);
+        tex.Apply(false, true);
+        float scale = Mathf.Max(0.0001f, Mathf.Abs(map.transform.lossyScale.x));
+        Vector2 pivot = new Vector2((map.transform.position.x - b.min.x) / b.size.x, (map.transform.position.y - b.min.y) / b.size.y);
+        map.sprite = Sprite.Create(tex, new Rect(0, 0, w, h), pivot, scale / cell);
+    }
+
+    private static bool OnRoad(RoadShape r, float x, float y)
+    {
+        for (int i = 0; i < r.Islands.Count; i++) if (r.Islands[i].Contains(new Vector2(x, y))) return false;
+        float top = r.Left[r.Left.Length - 1].y;
+        if (y >= top) y = top - 0.01f;      // yol yukarida devam eder
+        return y > r.Left[0].y && x > EdgeX(r.Left, y) && x < EdgeX(r.Right, y);
+    }
+
+    private static float EdgeX(Vector2[] e, float y)
+    {
+        for (int i = 0; i + 1 < e.Length; i++) if (Mathf.Abs(e[i].x - e[i + 1].x) < 0.001f && y >= e[i].y && y < e[i + 1].y) return e[i].x;
+        return e[e.Length - 1].x;
     }
 
     /// <summary>

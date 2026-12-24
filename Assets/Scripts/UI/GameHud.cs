@@ -12,6 +12,7 @@ public sealed class GameHud : MonoBehaviour
 {
     private const int SortingOrder = 50;
     private const float WarnSeconds = 10f;
+    private static readonly Color PlateTint = new Color(0.05f, 0.07f, 0.13f, 0.72f);   // karda / buzda da okunur
 
     private RectTransform _bar;
     private RectTransform _timerPill;
@@ -43,16 +44,16 @@ public sealed class GameHud : MonoBehaviour
         _bar.sizeDelta = new Vector2(0f, 44f);
         _bar.anchoredPosition = Vector2.zero;
 
-        // solda: carpisma haklari (kalpler)
+        // solda: carpisma haklari (kalkanlar; kalp artik oyunun canlarini gosterir)
         for (int i = 0; i < _hearts.Length; i++)
         {
-            Image h = UIKit.NewIcon("Heart" + i, _bar, "ui_icon_heart", 20f);
-            UIKit.Place(h.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 20f), new Vector2(12f + i * 23f, 0f));
+            Image h = UIKit.NewImage("Shield" + i, _bar, MonetArt.Shield(true), Color.white);
+            UIKit.Place(h.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(22f, 22f), new Vector2(11f + i * 23f, 0f));
             _hearts[i] = h;
         }
 
         // ortada: sure, altinda kucuk level yazisi
-        Image timer = UIKit.NewImage("Timer", _bar, UIKit.GetSprite("ui_round"), UIKit.DarkTint);
+        Image timer = UIKit.NewImage("Timer", _bar, UIKit.GetSprite("ui_round"), PlateTint);
         timer.type = Image.Type.Sliced;
         timer.pixelsPerUnitMultiplier = 2f;
         _timerPill = timer.rectTransform;
@@ -64,17 +65,35 @@ public sealed class GameHud : MonoBehaviour
         UIKit.Stretch(_timeText.rectTransform);
         _timeText.rectTransform.offsetMin = new Vector2(16f, 0f);
 
+        Image lp = UIKit.NewImage("LevelPlate", _bar, UIKit.GetSprite("ui_round"), PlateTint);
+        lp.type = Image.Type.Sliced;
+        lp.pixelsPerUnitMultiplier = 4f;
+        UIKit.Place(lp.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(84f, 14f), new Vector2(0f, -17f));
         _levelText = UIKit.NewText("Level", _bar, "LEVEL " + LevelProgression.GetCurrentLevel(), 10f,
-            new Color(1f, 1f, 1f, 0.75f), TextAlignmentOptions.Center, true);
+            Color.white, TextAlignmentOptions.Center, true);
         UIKit.Place(_levelText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(120f, 14f), new Vector2(0f, -17f));
 
+        // zor bolum / ambulans gorevi: seviye yazisinin altinda renkli etiket
+        int lvl = LevelProgression.GetCurrentLevel();
+        LevelTier.Kind tier = LevelTier.For(lvl);
+        bool rescue = LevelTier.IsRescue(lvl);
+        if (tier != LevelTier.Kind.Normal || rescue)
+        {
+            Image chip = UIKit.NewImage("Tier", _bar, UIKit.GetSprite("ui_round"), rescue ? LevelTier.RescueColor : LevelTier.TierColor(tier));
+            chip.type = Image.Type.Sliced;
+            chip.pixelsPerUnitMultiplier = 3f;
+            UIKit.Place(chip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(84f, 13f), new Vector2(0f, -32f));
+            TMP_Text ct = UIKit.NewText("Text", chip.rectTransform, rescue ? "AMBULANCE" : LevelTier.Label(tier), 8.5f, Color.white, TextAlignmentOptions.Center, true);
+            UIKit.Stretch(ct.rectTransform);
+        }
+
         // sagda: kalan hamle + pause
-        Image movesBg = UIKit.NewImage("Moves", _bar, UIKit.GetSprite("ui_round"), UIKit.DarkTint);
+        Image movesBg = UIKit.NewImage("Moves", _bar, UIKit.GetSprite("ui_round"), PlateTint);
         movesBg.type = Image.Type.Sliced;
         movesBg.pixelsPerUnitMultiplier = 2f;
         _movesPill = movesBg.rectTransform;
         UIKit.Place(_movesPill, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(54f, 32f), new Vector2(-56f, 0f));
-        TMP_Text cap = UIKit.NewText("Caption", _movesPill, "MOVES", 7.5f, new Color(1f, 1f, 1f, 0.7f));
+        TMP_Text cap = UIKit.NewText("Caption", _movesPill, "MOVES", 8f, new Color(1f, 1f, 1f, 0.9f));
         UIKit.Place(cap.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(54f, 11f), new Vector2(0f, -3f));
         _movesText = UIKit.NewText("Count", _movesPill, "", 14f, Color.white, TextAlignmentOptions.Center, true);
         UIKit.Place(_movesText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(54f, 20f), new Vector2(0f, 2f));
@@ -99,6 +118,15 @@ public sealed class GameHud : MonoBehaviour
             HintPressed?.Invoke();
         });
         _hintButton = _bulb;
+        if (!HintStock.FreeAt(LevelProgression.GetCurrentLevel()))
+        {
+            Image cb = UIKit.NewImage("HintCount", _bulb, UIKit.GetSprite("ui_round"), new Color32(214, 44, 44, 255));
+            cb.type = Image.Type.Sliced;
+            cb.pixelsPerUnitMultiplier = 4f;
+            UIKit.Place(cb.rectTransform, new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(17f, 15f), new Vector2(-3f, 4f));
+            _hintCount = UIKit.NewText("N", cb.rectTransform, "", 10f, Color.white, TextAlignmentOptions.Center);
+            UIKit.Stretch(_hintCount.rectTransform);
+        }
 
         // kalplerin altinda: guclendirici cantasi
         Image tb = UIKit.NewImage("Boosters", _bar, BoosterArt.Toolbox(), Color.white, true);
@@ -121,6 +149,8 @@ public sealed class GameHud : MonoBehaviour
     private static bool _attention;
     private RectTransform _bulb;
     private Image _bulbGlow;
+    private TMP_Text _hintCount;
+    private float _hintAt;
 
     public static RectTransform HintButtonRect => _hintButton;
 
@@ -131,6 +161,13 @@ public sealed class GameHud : MonoBehaviour
     {
         if (_bulb == null) return;
         float t = Time.unscaledTime;
+        if (_hintCount != null && t >= _hintAt)
+        {
+            _hintAt = t + 0.25f;
+            int n = HintStock.Left;
+            string left = n > 0 ? n.ToString() : "+";
+            if (_hintCount.text != left) _hintCount.text = left;
+        }
         float a = _attention ? 0.25f + 0.3f * Mathf.Abs(Mathf.Sin(t * 4f)) : 0f;
         _bulbGlow.color = new Color(1f, 0.9f, 0.35f, Mathf.MoveTowards(_bulbGlow.color.a, a, Time.unscaledDeltaTime * 4f));
         float s = _attention ? 1f + 0.08f * Mathf.Abs(Mathf.Sin(t * 4f)) : 1f;
@@ -279,7 +316,7 @@ public sealed class GameHud : MonoBehaviour
             for (int i = 0; i < _hearts.Length; i++)
             {
                 if (_hearts[i] == null) continue;
-                _hearts[i].sprite = UIKit.GetSprite(i < hearts ? "ui_icon_heart" : "ui_icon_heart_empty");
+                _hearts[i].sprite = MonetArt.Shield(i < hearts);
             }
             // kaybedilen kalbi salla
             if (hearts < _lastHearts && hearts >= 0 && hearts < _hearts.Length && _hearts[hearts] != null && isActiveAndEnabled)
@@ -321,8 +358,8 @@ public static class WatchArt
     public static Sprite Bulb()
     {
         if (_bulbSprite != null) return _bulbSprite;
-        const int n = 96;
-        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        const int n = 192;
+        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, true);
         tex.wrapMode = TextureWrapMode.Clamp;
         Color32[] px = new Color32[n * n];
         Color navy = new Color32(36, 40, 82, 255), yellow = new Color32(255, 214, 64, 255), deep = new Color32(245, 170, 40, 255);
@@ -331,7 +368,7 @@ public static class WatchArt
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
-                Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
+                Vector2 p = new Vector2(x + 0.5f, y + 0.5f) * 0.5f;
                 float glass = (p - c).magnitude - 27f;
                 float neck = RoundBox(p - new Vector2(48f, 30f), new Vector2(13f, 10f), 4f);
                 float body = Mathf.Min(glass, neck);
@@ -357,14 +394,14 @@ public static class WatchArt
     public static Sprite Disc()
     {
         if (_disc != null) return _disc;
-        const int n = 64;
-        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        const int n = 192;
+        Texture2D tex = new Texture2D(n, n, TextureFormat.RGBA32, true);
         tex.wrapMode = TextureWrapMode.Clamp;
         Color32[] px = new Color32[n * n];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
-                float d = new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude - (n * 0.5f - 1.5f);
+                float d = (new Vector2(x + 0.5f - n * 0.5f, y + 0.5f - n * 0.5f).magnitude - (n * 0.5f - 1.5f)) * 0.5f;
                 px[y * n + x] = new Color32(255, 255, 255, (byte)(Cover(d) * 255f));
             }
         tex.SetPixels32(px);
@@ -373,7 +410,7 @@ public static class WatchArt
         return _disc;
     }
 
-    private static float Cover(float sdf) => Mathf.Clamp01(0.5f - sdf);
+    private static float Cover(float sdf) => Mathf.Clamp01(0.5f - sdf * 2f);
 
     private static Color Over(Color under, Color top, float a)
     {

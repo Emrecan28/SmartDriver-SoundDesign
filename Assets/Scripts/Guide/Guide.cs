@@ -183,8 +183,8 @@ public sealed class Guide : MonoBehaviour
     public static bool IsShowing => _inst != null && _inst._step != null;
     public static GuideStep Current => _inst != null ? _inst._step : null;
 
-    private const float HandSize = 62f;
-    private static readonly Vector2 FingertipPivot = new Vector2(0.39f, 0.74f);
+    private const float HandSize = 64f;
+    private static readonly Vector2 FingertipPivot = new Vector2(0.315f, 0.84f);
     private static readonly Color32 BubbleInk = new Color32(40, 34, 60, 255);
     private const float BubblePadX = 13f, BubblePadY = 9f;
 
@@ -192,6 +192,7 @@ public sealed class Guide : MonoBehaviour
     private RectTransform _root;
     private RectTransform _hand;
     private Image _handImg;
+    private Image _trail;                     // parmagin arkasinda kalan yumusak iz: yonu gosterir
     private RectTransform _ring;
     private Image _ringImg;
     private RectTransform _bubble;
@@ -369,6 +370,10 @@ public sealed class Guide : MonoBehaviour
         _markerPin.rectTransform.pivot = new Vector2(0.5f, 0.05f);
         _marker.gameObject.SetActive(false);
 
+        _trail = UIKit.NewImage("Trail", _root, TrailSprite(), Color.clear);
+        _trail.rectTransform.anchorMin = _trail.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+        _trail.rectTransform.pivot = new Vector2(1f, 0.5f);
+
         Sprite handSprite = HandSprite();
         _handImg = UIKit.NewImage("Hand", _root, handSprite, Color.white);
         _handImg.preserveAspect = true;
@@ -426,6 +431,7 @@ public sealed class Guide : MonoBehaviour
     private void SetVisible(bool on)
     {
         _hand.gameObject.SetActive(on);
+        _trail.color = Color.clear;
         _ring.gameObject.SetActive(on);
         _bubble.gameObject.SetActive(on);
         _continueText.gameObject.SetActive(on);
@@ -444,6 +450,7 @@ public sealed class Guide : MonoBehaviour
         _canvas.sortingOrder = s.SortingOrder;
 
         bool hasTarget = s.Target.IsSet;
+        _trail.color = Color.clear;
         _hand.gameObject.SetActive(hasTarget && s.Gesture != GuideGesture.None && _handImg.sprite != null);
         _ring.gameObject.SetActive(hasTarget && s.Ring);
         _bubble.gameObject.SetActive(!string.IsNullOrEmpty(s.Text));
@@ -683,8 +690,20 @@ public sealed class Guide : MonoBehaviour
         }
     }
 
+    /// <summary>Kaydirmada parmagin gectigi yol: arkaya dogru incelen, sonen serit.</summary>
+    private void PlaceTrail(Vector2 from, Vector2 to, float alpha)
+    {
+        Vector2 d = to - from;
+        RectTransform r = _trail.rectTransform;
+        r.anchoredPosition = _anchor + to + d.normalized * TrailWidth * 0.5f;
+        r.sizeDelta = new Vector2(d.magnitude + TrailWidth, TrailWidth);
+        r.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
+        _trail.color = new Color(1f, 0.86f, 0.32f, 0.85f * alpha);
+    }
+
     private void PlaceHand(Vector2 offset, float scale, float alpha)
     {
+        _trail.color = Color.clear;
         _hand.anchoredPosition = _anchor + offset;
         _hand.localScale = new Vector3(scale, scale, 1f);
         Color c = _handImg.color;
@@ -768,10 +787,11 @@ public sealed class Guide : MonoBehaviour
             t += Time.unscaledDeltaTime;
             float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.5f));
             PlaceHand(Vector2.Lerp(from, to, u), 0.82f, 1f);
+            PlaceTrail(from, Vector2.Lerp(from, to, u), Mathf.Clamp01(u * 4f));
             yield return null;
         }
         t = 0f;
-        while (t < 0.22f && _step == s) { t += Time.unscaledDeltaTime; PlaceHand(to, Mathf.Lerp(0.82f, 1f, t / 0.22f), 1f - t / 0.22f); yield return null; }
+        while (t < 0.22f && _step == s) { t += Time.unscaledDeltaTime; PlaceHand(to, Mathf.Lerp(0.82f, 1f, t / 0.22f), 1f - t / 0.22f); PlaceTrail(from, to, 1f - t / 0.22f); yield return null; }
     }
 
     private IEnumerator Bob(float dur, GuideStep s)
@@ -804,7 +824,31 @@ public sealed class Guide : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ gorseller
-    private static Sprite _handSprite, _ringSprite;
+    private const float TrailWidth = 15f;
+    private static Sprite _handSprite, _ringSprite, _trailSprite;
+
+    /// <summary>Kaydirma izi: sagda (parmak ucunda) dolgun ve yuvarlak, sola dogru incelip sonen serit.</summary>
+    private static Sprite TrailSprite()
+    {
+        if (_trailSprite != null) return _trailSprite;
+        const int w = 128, h = 32;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        Color32[] px = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float u = (x + 0.5f) / w, v = Mathf.Abs((y + 0.5f) / h * 2f - 1f);
+                float half = Mathf.Lerp(0.25f, 0.92f, u);
+                float cap = Mathf.Clamp01((u - 0.87f) / 0.13f);
+                half *= Mathf.Sqrt(Mathf.Max(0f, 1f - cap * cap));
+                float a = Mathf.Clamp01((half - v) * h * 0.5f + 0.5f) * u * u;
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+        tex.SetPixels32(px);
+        tex.Apply(false, true);
+        _trailSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        return _trailSprite;
+    }
 
     private static Sprite HandSprite()
     {

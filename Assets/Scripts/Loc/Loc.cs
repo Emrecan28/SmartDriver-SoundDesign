@@ -160,7 +160,9 @@ public static class Loc
             if (sepLen == 0) { i++; continue; }
             if (i > start) any |= Piece(s, start, i, o);
             if (sepLen < 0) break;
-            o.Append(s, i, sepLen);
+            // iki kelimeyi baglayan " - " Turkcede virgul olur (sayi araligi haric)
+            if (sepLen == 3 && s[i + 1] == '-' && i > 0 && i + 3 < n && !(char.IsDigit(s[i - 1]) && char.IsDigit(s[i + 3]))) o.Append(", ");
+            else o.Append(s, i, sepLen);
             i += sepLen;
             start = i;
         }

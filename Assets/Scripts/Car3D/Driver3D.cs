@@ -102,6 +102,7 @@ public sealed class Driver3D : MonoBehaviour, IBoard3D
 
         FlEnv.TimeOfDay tod = theme == "city" ? FlEnv.TimeOfDay.Golden : FlEnv.TimeOfDay.Day;
         FlEnv.Apply(tod);
+        Shader.SetGlobalVector(FlEnv.StudioId, new Vector4(2f, 1f, 0f, 0f));
         FlRender.SetupScene(transform, tod);
         Vector3 sun = tod == FlEnv.TimeOfDay.Golden ? new Vector3(-0.55f, 0.42f, 0.5f).normalized : new Vector3(0.45f, 0.75f, 0.45f).normalized;
         Shader.SetGlobalVector("_FlSunDir", sun);
@@ -136,15 +137,15 @@ public sealed class Driver3D : MonoBehaviour, IBoard3D
             _playerRs.Add(r);
             // fren lambalari (frene basinca parlar): arabanin kendi arka yuzeyine oturur, her arabanin imzasi farkli
             FlMeshBuilder b = new FlMeshBuilder();
-            BrakeLamps(b, model.Mesh, 1.25f * K / Mathf.Max(0.1f, model.Mesh.bounds.size.z), carId);
+            BrakeLamps(b, model.Mesh, 1.25f * K / Mathf.Max(0.1f, model.Mesh.bounds.size.z));
             MeshRenderer br = Spawn("Brake", b, FlEnv.Lit, false, _playerModel);
             if (br != null) _brakeLights = br.transform;
         }
 
         FlMeshBuilder cb = new FlMeshBuilder();
-        FlMat gold = new FlMat(255, 196, 50, 0.22f, 1f, 0.6f);
+        FlMat gold = new FlMat(255, 186, 32, 0.35f, 0.25f, 0.4f);   // tam metal olunca golgede kararir
         cb.Cylinder(new Vector3(-0.07f, 0f, 0f), new Vector3(0.07f, 0f, 0f), 0.62f, 0.62f, 24, gold, true, true);
-        cb.Cylinder(new Vector3(-0.08f, 0f, 0f), new Vector3(0.08f, 0f, 0f), 0.42f, 0.42f, 24, new FlMat(255, 220, 90, 0.3f, 1f, 0.8f), true, true);
+        cb.Cylinder(new Vector3(-0.08f, 0f, 0f), new Vector3(0.08f, 0f, 0f), 0.42f, 0.42f, 24, new FlMat(255, 212, 74, 0.35f, 0.2f, 0.4f), true, true);
         _coinMesh = cb.ToMesh("Coin3D");
         _meshes.Add(_coinMesh);
 
@@ -185,81 +186,38 @@ public sealed class Driver3D : MonoBehaviour, IBoard3D
     }
 
     /// <summary>
-    /// Fren lambalari. Konum modelin kosegenlerinden olculur: arka yuzeyin gercek derinligi, stop lambasi yuksekligi
-    /// (govde yuksekliginin ~%56'si) ve arka genislik. Bicim arabaya gore: yatay cift cubuk, boydan boya isik seridi,
-    /// yuvarlak ciftler, dikey lambalar; hepsinde arka camin ustunde ucuncu fren lambasi.
+    /// Fren lambalari: arabanin kendi stop camlari (modeldeki kirmizi isikli yuzeyler) 2 cm disari alinip parlak renkle
+    /// yeniden cizilir; boylece her arabada tam lambanin ustune oturur. Arka camin ustunde ucuncu fren lambasi vardir.
     /// </summary>
-    private static void BrakeLamps(FlMeshBuilder b, Mesh mesh, float s, string carId)
+    private static void BrakeLamps(FlMeshBuilder b, Mesh mesh, float s)
     {
-        const int Bars = 1, Strip = 2, Round = 4, Vertical = 8, Center = 16;
-        int style;
-        switch (carId)
-        {
-            case "rookie": style = Vertical; break;                 // aile vani: dikey uzun lambalar
-            case "frost": style = Round; break;                     // sehir hatchback: yuvarlak
-            case "desertfox": style = Bars | Strip; break;          // sportif hatch: cubuklar + ince serit
-            case "redhawk": style = Strip; break;                   // elektrikli: boydan boya isik seridi
-            case "midnight": style = Bars | Vertical; break;        // premium sedan: L bicimi
-            case "apex": style = Vertical | Strip; break;           // luks SUV
-            case "stormgt": style = Round; break;                   // performans coupe: yuvarlak ciftler
-            case "phantom": style = Strip | Center; break;          // pist arabasi: ince serit + orta yagmur lambasi
-            default: style = Bars; break;
-        }
         Bounds bb = mesh.bounds;
-        Vector3[] vs = mesh.vertices;
-        float cx = bb.center.x, H = bb.size.y;
-        float lampY = bb.min.y + H * 0.56f, topY = bb.min.y + H * 0.84f;
-        float zCut = bb.min.z + bb.size.z * 0.08f;
-        float xMax = 0f, zLamp = float.MaxValue, zTop = float.MaxValue;
-        for (int i = 0; i < vs.Length; i++)
+        Vector3[] vs = mesh.vertices, ns = mesh.normals;
+        Color32[] cs = mesh.colors32;
+        List<Vector4> us = new List<Vector4>();
+        mesh.GetUVs(0, us);
+        int[] ts = mesh.triangles;
+        float cx = bb.center.x, rear = bb.min.z + bb.size.z * 0.12f;
+        Vector3 off = new Vector3(cx, bb.min.y, bb.center.z);
+        FlMat hot = new FlMat(255, 74, 48, 0.2f, 0f, 0f, FlMat.Emissive);
+        Dictionary<int, int> map = new Dictionary<int, int>();
+        for (int i = 0; i < ts.Length; i += 3)
         {
-            Vector3 v = vs[i];
-            float ax = Mathf.Abs(v.x - cx);
-            if (v.z <= zCut && Mathf.Abs(v.y - lampY) < H * 0.16f && ax > xMax) xMax = ax;
-        }
-        if (xMax < bb.size.x * 0.25f) xMax = bb.size.x * 0.44f;
-        for (int i = 0; i < vs.Length; i++)
-        {
-            Vector3 v = vs[i];
-            float ax = Mathf.Abs(v.x - cx);
-            if (Mathf.Abs(v.y - lampY) < H * 0.1f && ax > xMax * 0.45f && v.z < zLamp) zLamp = v.z;
-            if (Mathf.Abs(v.y - topY) < H * 0.07f && ax < xMax * 0.35f && v.z < zTop) zTop = v.z;
-        }
-        if (zLamp == float.MaxValue) zLamp = bb.min.z;
-        if (zTop == float.MaxValue) zTop = bb.min.z + bb.size.z * 0.12f;
-
-        // model uzayi -> _playerModel yerel uzayi (FitModel ile ayni donusum)
-        float X = xMax * s, W = X * 2f;
-        float y = (lampY - bb.min.y) * s, z = (zLamp - bb.center.z) * s - 0.035f;
-        FlMat red = new FlMat(255, 26, 18, 0.2f, 0f, 0f, FlMat.Emissive);
-        FlMat hot = new FlMat(255, 90, 60, 0.2f, 0f, 0f, FlMat.Emissive);
-        const float t = 0.03f;                                    // lamba kalinligi (govdeye gomulu durur)
-        if ((style & Bars) != 0)
-            for (int sd = -1; sd <= 1; sd += 2)
+            Color32 c = cs[ts[i]];
+            if (c.r < 150 || c.g > 60 || c.b > 60 || ((int)us[ts[i]].w & FlMat.Emissive) == 0 || vs[ts[i]].z > rear) continue;
+            int[] k = new int[3];
+            for (int j = 0; j < 3; j++)
             {
-                b.Box(new Vector3(sd * (X - W * 0.15f), y - W * 0.022f, z), new Vector3(W * 0.25f, W * 0.044f, t), red);
-                b.Box(new Vector3(sd * (X - W * 0.07f), y - W * 0.012f, z - 0.004f), new Vector3(W * 0.07f, W * 0.024f, t), hot);
+                int v = ts[i + j];
+                if (!map.TryGetValue(v, out k[j])) map[v] = k[j] = b.Vert((vs[v] + ns[v] * 0.02f - off) * s, ns[v], hot);
             }
-        if ((style & Strip) != 0)
-        {
-            b.Box(new Vector3(0f, y + W * 0.03f, z), new Vector3(W * 0.94f, W * 0.016f, t), red);
-            for (int sd = -1; sd <= 1; sd += 2)
-                b.Box(new Vector3(sd * (X - W * 0.06f), y + W * 0.012f, z - 0.004f), new Vector3(W * 0.1f, W * 0.05f, t), hot);
+            b.Tri(k[0], k[1], k[2]);
         }
-        if ((style & Round) != 0)
-            for (int sd = -1; sd <= 1; sd += 2)
-                for (int k = 0; k < 2; k++)
-                {
-                    Vector3 c = new Vector3(sd * (X - W * (0.085f + k * 0.125f)), y, z + t * 0.5f);
-                    b.Cylinder(c, c + Vector3.back * t, W * 0.052f, W * 0.052f, 18, k == 0 ? red : hot, true, true);
-                }
-        if ((style & Vertical) != 0)
-            for (int sd = -1; sd <= 1; sd += 2)
-                b.Box(new Vector3(sd * (X - W * 0.045f), y - W * 0.07f, z), new Vector3(W * 0.05f, W * 0.2f, t), red);
-        if ((style & Center) != 0)
-            b.Box(new Vector3(0f, (bb.size.y * 0.2f) * s, z), new Vector3(W * 0.06f, W * 0.07f, t), hot);
-        // ucuncu fren lambasi (arka camin ustu)
-        b.Box(new Vector3(0f, (topY - bb.min.y) * s, (zTop - bb.center.z) * s - 0.03f), new Vector3(W * 0.24f, W * 0.014f, t), red);
+        float topY = bb.min.y + bb.size.y * 0.86f, zTop = float.MaxValue;
+        for (int i = 0; i < vs.Length; i++)
+            if (Mathf.Abs(vs[i].y - topY) < bb.size.y * 0.03f && Mathf.Abs(vs[i].x - cx) < 0.25f && vs[i].z < zTop) zTop = vs[i].z;
+        if (zTop < float.MaxValue)
+            b.Box((new Vector3(cx, topY, zTop - 0.01f) - off) * s, new Vector3(0.36f, 0.022f, 0.03f) * s, hot);
     }
 
     private static MeshRenderer FitModel(Transform parent, Mesh mesh, float lengthM)

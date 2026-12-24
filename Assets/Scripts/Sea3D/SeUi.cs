@@ -40,7 +40,7 @@ public sealed class SeInput : MonoBehaviour
     {
         FlControlArt.HelmStyle s = FlControlArt.StyleFor(boatId);
         // korna yalnizca buyuk gemilerde (kucuk teknede ekranda gereksiz yer kaplar)
-        if (_horn != null) _horn.SetActive(SeSpec.For(boatId).Big);
+        if (_horn != null) _horn.SetActive(true);   // her teknenin kendi kornasi var
         Image img = _wheel != null ? _wheel.GetComponent<Image>() : null;
         if (img != null) img.sprite = FlControlArt.HelmFor(s);
         switch (s)
@@ -116,15 +116,15 @@ public sealed class SeInput : MonoBehaviour
         Image track = FlUiKit.Round(Root, "Track", new Color(1f, 1f, 1f, 0.16f), true);
         _track = track.rectTransform;
         UIKit.Place(_track, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(66f, TrackH + 30f), new Vector2(-12f, 24f + _sb));
-        string[] labels = { "FLANK", "FULL", "HALF", "STOP", "ASTERN" };
+        string[] labels = { "FASTEST", "FAST", "SLOW", "STOP", "REVERSE" };
         float[] at = { MaxThr, 1f, 0.5f, 0f, -0.6f };
         for (int i = 0; i < labels.Length; i++)
         {
             float y = 15f + LeverPos(at[i]) * TrackH;
             Image line = FlUiKit.Box(_track, "Det", i == 0 ? new Color(1f, 0.62f, 0.3f, 0.8f) : new Color(1f, 1f, 1f, i == 3 ? 0.7f : 0.45f));
             UIKit.Place(line.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(i == 3 ? 50f : 40f, 2f), new Vector2(0f, y));
-            TextMeshProUGUI t = FlUiKit.Text(_track, labels[i], 8f, new Color(1f, 1f, 1f, 0.85f), TextAlignmentOptions.Right);
-            UIKit.Place(t.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(54f, 12f), new Vector2(-4f, y));
+            TextMeshProUGUI t = FlUiKit.Text(_track, labels[i], 10f, new Color(1f, 1f, 1f, 0.95f), TextAlignmentOptions.Right);
+            UIKit.Place(t.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0.5f), new Vector2(66f, 14f), new Vector2(-4f, y));
         }
         Image lever = FlUiKit.Round(_track, "Lever", new Color(0.87f, 0.75f, 0.45f, 0.97f));
         _lever = lever.rectTransform;
@@ -216,7 +216,7 @@ public sealed class SeInput : MonoBehaviour
             if (kb.sKey.isPressed || kb.downArrowKey.isPressed) _thrTarget = Mathf.Clamp(_thrTarget - dt * 0.8f, -1f, MaxThr);
             if (kb.xKey.wasPressedThisFrame) Throttle = 0f;
             if (kb.cKey.wasPressedThisFrame) CameraNext?.Invoke();
-            if (kb.hKey.wasPressedThisFrame && (_horn == null || _horn.activeSelf)) Horn?.Invoke();
+            if (kb.hKey.wasPressedThisFrame) Horn?.Invoke();
             if (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame) PauseRequest?.Invoke();
         }
         _kbRudder = Mathf.MoveTowards(_kbRudder, kr, dt * (kr == 0f ? 3f : 2f));
@@ -255,6 +255,7 @@ public sealed class SeHud : MonoBehaviour
     private TextMeshProUGUI _markerText;
     private Image _fade;
     private float _toastT, _bigT;
+    private Image _bigBox;
     private int _lastW, _lastH;
     private Camera _cam;
 
@@ -321,28 +322,31 @@ public sealed class SeHud : MonoBehaviour
 
         _warn = FlUiKit.Text(Root, "", 20f, FlUiKit.Red);
         FlUiKit.Place(_warn, new Vector2(0.5f, 0.5f), new Vector2(344f, 30f), new Vector2(0f, 20f));
+        _bigBox = FlUiKit.Round(Root, "BigBox", new Color(0.03f, 0.06f, 0.12f, 0f));
+        FlUiKit.Place(_bigBox, new Vector2(0.5f, 0.5f), new Vector2(340f, 118f), new Vector2(0f, 93f));
         _big = FlUiKit.Text(Root, "", 32f, Color.white);
         _big.enableAutoSizing = true;           // uzun (or. Turkce) baslik iki satira bolunup alt yaziya binmesin
-        _big.fontSizeMax = 32f;
+        _big.fontSizeMax = 28f;
         _big.fontSizeMin = 18f;
         _big.textWrappingMode = TextWrappingModes.NoWrap;
-        FlUiKit.Place(_big, new Vector2(0.5f, 0.5f), new Vector2(344f, 46f), new Vector2(0f, 110f));
+        FlUiKit.Place(_big, new Vector2(0.5f, 0.5f), new Vector2(312f, 36f), new Vector2(0f, 129f));
         _sub = FlUiKit.Text(Root, "", 13f, new Color(1f, 0.9f, 0.6f, 1f));
-        FlUiKit.Place(_sub, new Vector2(0.5f, 0.5f), new Vector2(344f, 40f), new Vector2(0f, 72f));
+        _sub.enableAutoSizing = true; _sub.fontSizeMin = 11f; _sub.fontSizeMax = 14f;
+        FlUiKit.Place(_sub, new Vector2(0.5f, 0.5f), new Vector2(312f, 60f), new Vector2(0f, 74f));
         _toast = FlUiKit.Text(Root, "", 15f, Color.white);
         FlUiKit.Place(_toast, new Vector2(0.5f, 0.5f), new Vector2(344f, 22f), new Vector2(0f, -20f));
 
         _marker = UIKit.NewRect("Marker", Root);
         UIKit.Place(_marker, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(30f, 30f), Vector2.zero);
-        Image mk = FlUiKit.Box(_marker, "Diamond", FlUiKit.Magenta);
+        Image mk = FlUiKit.Box(_marker, "Diamond", FlUiKit.Target);
         UIKit.Place(mk.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(14f, 14f), Vector2.zero);
         mk.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
         _arrow = UIKit.NewRect("Arrow", _marker);
         UIKit.Place(_arrow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(4f, 40f), Vector2.zero);
-        Image ar = FlUiKit.Box(_arrow, "Tip", FlUiKit.Magenta);
+        Image ar = FlUiKit.Box(_arrow, "Tip", FlUiKit.Target);
         UIKit.Place(ar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(10f, 10f), Vector2.zero);
         ar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
-        _markerText = FlUiKit.Text(_marker, "", 10f, FlUiKit.Magenta);
+        _markerText = FlUiKit.Text(_marker, "", 10f, FlUiKit.Target);
         UIKit.Place(_markerText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(120f, 14f), new Vector2(0f, -4f));
         _marker.gameObject.SetActive(false);
 
@@ -366,6 +370,7 @@ public sealed class SeHud : MonoBehaviour
             _bigT -= dt;
             float a = Mathf.Clamp01(_bigT / 0.5f);
             _big.alpha = a; _sub.alpha = a;
+            _bigBox.color = new Color(0.03f, 0.06f, 0.12f, string.IsNullOrEmpty(_sub.text) ? 0f : a * 0.55f);
             if (_bigT <= 0f) { _big.text = ""; _sub.text = ""; }
         }
     }

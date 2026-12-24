@@ -116,8 +116,8 @@ TextureImporter:
       name: START_0
       rect:
         serializedVersion: 2
-        x: 277
-        y: 184
+        x: 0
+        y: 0
         width: 854
         height: 386
       alignment: 0

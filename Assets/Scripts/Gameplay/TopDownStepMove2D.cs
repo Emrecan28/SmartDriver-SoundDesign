@@ -38,6 +38,11 @@ public sealed class TopDownStepMove2D : MonoBehaviour
 
     public bool IsMoving => _moving || _runCo != null;
 
+    /// <summary>Buz pisti: kaydirilan yonde engele kadar kayar (CarWorld3D.Ice ile ayni bolumler).</summary>
+    public bool Ice { get; private set; }
+    private const float IceStep = 0.055f;    // buzda bir kucuk adimin suresi (daha hizli akar)
+    private int StepsPerInput => Ice ? 0 : stepsPerInput;
+
     /// <summary>Oyuncunun kapladigi alan; hareket ediyorsa gidecegi yer de dahil.</summary>
     public Bounds OccupiedBounds
     {
@@ -63,6 +68,8 @@ public sealed class TopDownStepMove2D : MonoBehaviour
         _rb = GetComponent<Rigidbody2D>();
         _col = GetComponent<Collider2D>();
         if (maxStepDuration > 0f) stepDurationSeconds = Mathf.Min(stepDurationSeconds, maxStepDuration);
+        Ice = GeneratedLevels.IsIce(LevelProgression.GetCurrentLevel());
+        if (Ice) stepDurationSeconds = IceStep;
         _rb.gravityScale = 0f;
         _rb.constraints = RigidbodyConstraints2D.FreezeRotation;
         if (forceKinematic)
@@ -91,16 +98,16 @@ public sealed class TopDownStepMove2D : MonoBehaviour
         Vector2 dir = ReadKeyboardStep();
         if (dir != Vector2.zero)
         {
-            HandleInputDir(dir);
+            HandleInputDir(BoardSpin.Map(dir));
             return;
         }
 
         Vector2 dpadDir = ReadDpadStep();
         if (dpadDir == Vector2.zero) return;
-        HandleInputDir(dpadDir);
+        HandleInputDir(BoardSpin.Map(dpadDir));
     }
 
-    /// <summary>Dokunmatik kaydirma (TouchControls): o yone engele kadar sur.</summary>
+    /// <summary>Dokunmatik kaydirma (TouchControls; oyun yonu verilir): o yone engele kadar sur.</summary>
     public void Drive(Vector2 dir)
     {
         if (!isActiveAndEnabled || dir == Vector2.zero) return;
@@ -163,6 +170,8 @@ public sealed class TopDownStepMove2D : MonoBehaviour
 
     private void HandleInputDir(Vector2 dir)
     {
+        if (BoardSpin.Locked) return;           // platform donuyor
+        if (GameplayStartSfx.Playing) return;   // araba daha baslangic noktasina geliyor
         // hamle hakki bittiyse yeni surus yok (oyun kaybini GameplayTimerAndLevelUI acar)
         if (GameStats.OutOfMoves) { _queuedDir = Vector2.zero; return; }
         if (GameplayTimerAndLevelUI.Instance != null && GameplayTimerAndLevelUI.Instance.IsEnded) return;
@@ -218,7 +227,7 @@ public sealed class TopDownStepMove2D : MonoBehaviour
             }
 
             if (_stopAfterStep) break;
-            if (stepsPerInput > 0 && steps >= stepsPerInput) break;
+            if (StepsPerInput > 0 && steps >= StepsPerInput) break;
 
             Vector2 dir = _runDir;
             float free = FreeDistance(dir, stepDistance, out PuzzleCarController blocker, out bool wall, out bool movingCar);
@@ -235,7 +244,7 @@ public sealed class TopDownStepMove2D : MonoBehaviour
             }
 
             // Duvar kosesine takildi: yana kayip gecmeyi dene (her kaydirmada bir kez)
-            if (wall && !slid && TryFindSlide(dir, out Vector2 slide))
+            if (wall && !slid && TryFindSlide(_col != null ? (Vector2)_col.bounds.center : _rb.position, dir, out Vector2 slide))
             {
                 slid = true;
                 if (!movedAny) StartDrive();
@@ -278,7 +287,7 @@ public sealed class TopDownStepMove2D : MonoBehaviour
     private void StartDrive()
     {
         GameStats.AddMove();
-        Sfx.Whoosh();
+        if (Ice) Sfx.IceSlide(); else Sfx.Whoosh();
     }
 
     private IEnumerator MoveBy(Vector2 delta, float durationScale)
@@ -325,7 +334,7 @@ public sealed class TopDownStepMove2D : MonoBehaviour
         if (GameplayTimerAndLevelUI.Instance != null && GameplayTimerAndLevelUI.Instance.IsEnded) return;
         if (Time.unscaledTime - _lastBumpTime <= 0.3f) return;
         _lastBumpTime = Time.unscaledTime;
-        Sfx.WallHit();
+        Sfx.WallHit(transform.position);
         Fx.Shake(0.03f, 0.1f);
         GameSettings.Vibrate();
     }
@@ -344,7 +353,7 @@ public sealed class TopDownStepMove2D : MonoBehaviour
 
         car.Bump();
         Fx.Shake(0.07f, 0.18f);
-        if (UIAudioManager.Instance != null) UIAudioManager.Instance.PlayBump();
+        if (UIAudioManager.Instance != null) UIAudioManager.Instance.PlayBump(transform.position);
         GameSettings.Vibrate();
 
         GameStats.AddCrash();
@@ -383,6 +392,7 @@ public sealed class TopDownStepMove2D : MonoBehaviour
                 Vector2 away = (Vector2)_col.bounds.center - (Vector2)c.bounds.center;
                 if (Vector2.Dot(away, dir) > 0f) continue;
             }
+            if (_hits[i].distance <= 0.001f && _col != null && Alongside(_col.bounds, c, dir)) continue;
             if (_hits[i].distance < nearest)
             {
                 nearest = _hits[i].distance;
@@ -396,8 +406,23 @@ public sealed class TopDownStepMove2D : MonoBehaviour
         return Mathf.Clamp(nearest - Skin, 0f, maxDist);
     }
 
+    /// <summary>
+    /// Araba yanimiza degiyor ama gidis yonunde degil mi? Trafik arabasi yanimizdan gecerken birkac santim degebilir;
+    /// ona dogru gidilmedikce engel (ve carpisma) sayilmaz.
+    /// </summary>
+    private static bool Alongside(Bounds me, Collider2D c, Vector2 dir)
+    {
+        if (c.GetComponentInParent<PuzzleCarController>() == null) return false;
+        Bounds b = c.bounds;
+        float ox = Mathf.Min(me.max.x, b.max.x) - Mathf.Max(me.min.x, b.min.x);
+        float oy = Mathf.Min(me.max.y, b.max.y) - Mathf.Max(me.min.y, b.min.y);
+        if (Mathf.Min(ox, oy) > 0.05f) return false;   // derin ic ice gecme: eski kural
+        float toward = ox < oy ? dir.x * (b.center.x - me.center.x) : dir.y * (b.center.y - me.center.y);
+        return toward <= 0.0001f;
+    }
+
     /// <summary>Bitis agzinin hemen altinda, yukari dogru mu suruluyor? (yardim daha comert)</summary>
-    private bool NearFinishMouth(Vector2 dir)
+    private bool NearFinishMouth(Vector2 center, Vector2 dir)
     {
         if (dir.y < 0.5f || _col == null) return false;
         if (_finishCol == null)
@@ -406,23 +431,22 @@ public sealed class TopDownStepMove2D : MonoBehaviour
             if (fl != null) _finishCol = fl.GetComponentInChildren<Collider2D>();
             if (_finishCol == null) return false;
         }
-        return _col.bounds.max.y >= _finishCol.bounds.min.y - FinishAssistRange;
+        return center.y + _col.bounds.extents.y >= _finishCol.bounds.min.y - FinishAssistRange;
     }
 
     /// <summary>
     /// Ileri gidis bir duvar kosesine takiliyorsa: once en kisa yana kayma mesafesini bulur
     /// (yan yol bos olmali ve kaydiktan sonra ileri en az ~yarim adim acilmali).
     /// </summary>
-    private bool TryFindSlide(Vector2 dir, out Vector2 slide)
+    private bool TryFindSlide(Vector2 center, Vector2 dir, out Vector2 slide)
     {
         slide = Vector2.zero;
         if (_col == null) return false;
-        bool finish = NearFinishMouth(dir);
+        bool finish = NearFinishMouth(center, dir);
         float maxSlide = finish ? FinishAssistSlide : CornerSlide;
 
-        Bounds b = _col.bounds;
+        Bounds b = new Bounds(center, _col.bounds.size);
         Vector2 size = (Vector2)b.size + new Vector2(0.02f, 0.02f);   // biraz genis kontrol: sonra gercek adim takilmasin
-        Vector2 center = b.center;
         Vector2 perp = new Vector2(-dir.y, dir.x);
 
         // tercih edilen taraf: bitis agzina dogru (yoksa iki taraf esit)
@@ -457,8 +481,11 @@ public sealed class TopDownStepMove2D : MonoBehaviour
     }
 
     /// <summary>Verilen kutu dir yonunde ne kadar engelsiz gidebilir (en fazla dist).</summary>
-    private float BoxFreeDistance(Vector2 center, Vector2 size, Vector2 dir, float dist)
+    private float BoxFreeDistance(Vector2 center, Vector2 size, Vector2 dir, float dist) => BoxFreeDistance(center, size, dir, dist, out _);
+
+    private float BoxFreeDistance(Vector2 center, Vector2 size, Vector2 dir, float dist, out Collider2D hit)
     {
+        hit = null;
         _filter.layerMask = obstacleMask;
         int n = Physics2D.BoxCast(center, size, 0f, dir, _filter, _boxHits, dist);
         float best = dist;
@@ -467,9 +494,37 @@ public sealed class TopDownStepMove2D : MonoBehaviour
             Collider2D c = _boxHits[i].collider;
             if (c == null || c == _col) continue;
             if (c.attachedRigidbody != null && c.attachedRigidbody == _rb) continue;
-            best = Mathf.Min(best, _boxHits[i].distance);
+            if (_boxHits[i].distance >= best) continue;
+            if (_boxHits[i].distance <= 0.001f && Alongside(new Bounds(center, size), c, dir)) continue;
+            best = _boxHits[i].distance;
+            hit = c;
         }
         return best;
+    }
+
+    /// <summary>
+    /// Araba `center` noktasinda dursa, dir yonunde bir kaydirma onu nereye goturur (ipucu yol ararken kullanir;
+    /// RunUntilBlocked ile ayni kurallar, duvar kosesi yardimi dahil). Hic gidemiyorsa ayni nokta.
+    /// </summary>
+    public Vector2 SwipeEnd(Vector2 center, Vector2 dir)
+    {
+        if (_col == null) return center;
+        Vector2 size = _col.bounds.size;
+        bool slid = false;
+        for (int steps = 0, guard = 0; guard < 60 && (StepsPerInput <= 0 || steps < StepsPerInput); guard++)
+        {
+            float free = Mathf.Clamp(BoxFreeDistance(center, size, dir, stepDistance + Skin, out Collider2D hit) - Skin, 0f, stepDistance);
+            if (hit == null || free >= stepDistance - 0.001f) { center += dir * stepDistance; steps++; continue; }
+            if (!slid && hit.GetComponentInParent<PuzzleCarController>() == null && TryFindSlide(center, dir, out Vector2 slide))
+            {
+                slid = true;
+                center += slide;
+                continue;
+            }
+            if (free > MinPartial) center += dir * free;
+            break;
+        }
+        return center;
     }
 
     private IEnumerator MoveStep(Vector2 start, Vector2 target, float duration)

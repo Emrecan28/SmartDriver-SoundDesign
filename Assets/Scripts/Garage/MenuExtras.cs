@@ -32,8 +32,9 @@ public sealed class MenuExtras : MonoBehaviour
         if (old == null)
         {
             RectTransform canvas = MenuLayout.FindMenuCanvas(scene);
-            if (canvas != null) MenuLayout.Build(canvas, UIKit.Font);
+            if (canvas != null) old = MenuLayout.Build(canvas, UIKit.Font);
         }
+        HomeOffers.Attach(old);     // canlar, NO ADS, magaza (calisma aninda; sahneye kayitli degil)
         Destroy(gameObject);
     }
 }

@@ -58,8 +58,12 @@ public sealed class FlAirframe
     public Vector3 NoseWheel = new Vector3(0f, -4.42f, 14.8f);
     public Vector3 MainL = new Vector3(-2.6f, -4.42f, -1.05f);
     public Vector3 MainR = new Vector3(2.6f, -4.42f, -1.05f);
-    public float ModelScale = 13f;
-    public Vector3 ModelOffset = new Vector3(0f, -2.6f, 0f);
+    /// <summary>Gorunen boy (govde / kanat acikligi buyugu): kamera uzakligi buna gore.</summary>
+    public float ViewSize = 36f;
+    /// <summary>Kuyruk tekerlekli ucak yerde burnu yukarida durur (derece).</summary>
+    public float TailSit;
+    /// <summary>Yerde burun en cok bu kadar kalkar (kuyruk yere surtmesin).</summary>
+    public float RotateMax = 12.5f;
 
     // carpisma noktalari
     public readonly Vector3[] HardPoints =
@@ -83,6 +87,8 @@ public sealed class FlAirframe
     public static FlAirframe For(string planeId)
     {
         FlAirframe f = new FlAirframe();
+        FlModel model = FlModel.Load("Flight/Models/" + planeId, false) ?? FlModel.Load("Flight/Models/p_rookie", false);
+        if (model != null && model.Spec != null) f.Fit(model.Spec, planeId == "p_acro");
         CarDef c = CarCatalog.Get(planeId);
         if (c == null) return f;
         f.Name = c.Name;
@@ -93,7 +99,16 @@ public sealed class FlAirframe
         f.CmDe *= 1f + (c.Handling - 3) * 0.06f;
         f.CD0 *= 1f - (c.Speed - 2) * 0.06f;
         f.Vmo += (c.Speed - 2) * 35f;
-        if (planeId == "p_falcon" || planeId == "p_stealth") Fighterize(f);
+        if (planeId == "p_falcon") Fighterize(f);
+        else if (planeId == "p_mach")
+        {
+            // ses ustu yolcu ucagi: art yakicili guclu motorlar, delta kanat, Mach 2'ye kadar
+            f.ThrustMax *= 2.1f;
+            f.ThrustLapse = 0.42f; f.ThrustFadeV = 0f;
+            f.WaveMach = 1.7f; f.WaveK = 0.2f; f.TransonicBump = 0.012f;
+            f.StallDeg = 18f; f.Vmo = 760f;
+            f.PitchUpLimit = 35f; f.PitchDownLimit = -25f;
+        }
         else if (planeId == "p_atlas")
         {
             // agir kargo: daha agir, daha yavas tepki, ayni guvenli kalkis / inis hizlari
@@ -106,13 +121,31 @@ public sealed class FlAirframe
         return f;
     }
 
+    /// <summary>Tekerlek, carpma noktalari, goz ve kamera olcusu: secili ucagin gercek modelinden.</summary>
+    public FlPlaneSpec Spec;
+    private void Fit(FlPlaneSpec s, bool tailDragger)
+    {
+        Spec = s;
+        float mz = Mathf.Clamp(s.Main.z, -1.6f, -0.7f);
+        MainR = new Vector3(s.Main.x, s.Main.y, mz);
+        MainL = new Vector3(-s.Main.x, s.Main.y, mz);
+        NoseWheel = new Vector3(0f, s.Nose.y, Mathf.Max(5f, s.Nose.z));
+        if (tailDragger) { NoseWheel.y = s.Main.y; TailSit = 9.5f; }
+        HardPoints[0] = s.Front; HardPoints[1] = s.Belly; HardPoints[2] = s.Tail;
+        HardPoints[3] = new Vector3(-s.Nacelle.x, s.Nacelle.y, s.Nacelle.z); HardPoints[4] = s.Nacelle;
+        HardPoints[5] = new Vector3(-s.Tip.x, s.Tip.y, s.Tip.z); HardPoints[6] = s.Tip;
+        Eye = s.Eye;
+        ViewSize = Mathf.Max(s.Length, s.Span * 2f);
+        float clear = Mathf.Atan2(s.Tail.y - s.Main.y, Mathf.Max(1f, mz - s.Tail.z)) * Mathf.Rad2Deg;
+        RotateMax = Mathf.Clamp(clear - 1.2f, 7f, 12.5f);
+    }
+
     /// <summary>
-    /// Savas ucagi: ~20 m boyunda (model kucultulur), art yakicili ~2 x 125 kN itki (itki/agirlik 1.2), ses ustu
+    /// Savas ucagi: ~20 m boyunda, art yakicili ~2 x 125 kN itki (itki/agirlik 1.2), ses ustu
     /// (dalga suruklemesi Mach 0.9-1.05 arasinda tumsek, sonra hafif), hizli yatis / yunuslama, genis aci sinirlari.
     /// </summary>
     private static void Fighterize(FlAirframe f)
     {
-        const float s = 0.55f;
         f.Fighter = true;
         f.Mass = 21000f; f.WingArea = 62f; f.Span = 13f; f.Chord = 4.8f;
         f.Inertia = new Vector3(2.2e5f, 2.8e5f, 5.5e4f);
@@ -128,10 +161,6 @@ public sealed class FlAirframe
         f.BankLimitEasy = 72f; f.BankLimitNormal = 180f;
         f.PitchUpLimit = 80f; f.PitchDownLimit = -75f;
         f.ClDa = 0.06f; f.CmDe = 0.9f;
-        f.NoseWheel *= s; f.MainL *= s; f.MainR *= s;
-        f.ModelScale *= s; f.ModelOffset *= s;
-        for (int i = 0; i < f.HardPoints.Length; i++) f.HardPoints[i] *= s;
-        f.Eye = new Vector3(0f, 0.9f, 7.2f);
     }
 }
 
@@ -179,6 +208,10 @@ public sealed class FlAircraft : MonoBehaviour
     public float Elevator, Aileron, Rudder;
     /// <summary>Motor gucu carpani (1 = normal, 0 = iki motor da durdu).</summary>
     public float ThrustScale = 1f;
+    /// <summary>Kolay kalkista ek ivme (m/s2): pist kosusu kisa surer. Agirlik merkezinden etkir, burnu oynatmaz.</summary>
+    public float Push;
+    /// <summary>Kolay modda hedef kovalarken ek donus hizi (derece / sn, + saga).</summary>
+    public float TurnBoost;
     public float Buffet;
 
     // olaylar
@@ -188,7 +221,10 @@ public sealed class FlAircraft : MonoBehaviour
     public System.Action OnLiftoff;
 
     private FlWorld _world;
-    private Transform _visual, _gear;
+    private Transform _visual;
+    private FlPlaneRig _rig;
+    private Material _bodyMat;
+    private float _sit;
     private float _acc;
     private float _pitchInt, _rollHoldBank;
     private bool _rollHolding;
@@ -218,24 +254,19 @@ public sealed class FlAircraft : MonoBehaviour
     {
         GameObject vis = new GameObject("Model");
         vis.transform.SetParent(transform, false);
-        vis.transform.localPosition = Frame.ModelOffset;
-        vis.transform.localScale = Vector3.one * Frame.ModelScale;
         _visual = vis.transform;
 
-        FlModel body = FlModel.Load("Flight/Models/" + id + "_body", true);
-        if (body == null) body = FlModel.Load("Flight/Models/p_rookie_body", true);
-        if (body != null)
-        {
-            MeshRenderer r = FlEnv.Spawn("Body", _visual, body.Mesh, FlEnv.NewModelMaterial(body), 3);
-            if (!FlRender.HighQuality) r.gameObject.AddComponent<FlShadowCaster>().Init(body.Mesh, this);
-        }
-        FlModel gear = FlModel.Load("Flight/Models/" + id + "_gear", false);
-        if (gear == null) gear = FlModel.Load("Flight/Models/p_rookie_gear", false);
-        if (gear != null)
-        {
-            MeshRenderer g = FlEnv.Spawn("Gear", _visual, gear.Mesh, FlEnv.LitTwoSided, 3);
-            _gear = g.transform;
-        }
+        FlModel m = FlModel.Load("Flight/Models/" + id, false) ?? FlModel.Load("Flight/Models/p_rookie", false);
+        if (m == null) return;
+        _bodyMat = FlEnv.NewModelMaterial(m);
+        _rig = new FlPlaneRig(_visual, m, _bodyMat, 3);
+        if (!FlRender.HighQuality) _rig.Parts[0].T.gameObject.AddComponent<FlShadowCaster>().Init(m.Mesh, this);
+    }
+
+    private void OnDestroy()
+    {
+        _rig?.Dispose();
+        if (_bodyMat != null) Destroy(_bodyMat);
     }
 
     public void Place(Vector3 cgPos, float headingDeg, float speedMs, bool onGround)
@@ -389,7 +420,7 @@ public sealed class FlAircraft : MonoBehaviour
         bool reverse = Ctl.Reverse && (OnGround || WheelsLoaded);
         if (reverse) thrust *= -0.42f;
         ThrustN = thrust;
-        force += Vector3.forward * thrust;
+        force += Vector3.forward * (thrust + F.Mass * Push);
 
         // --- momentler (aero konvansiyonu: L yatis, M yunuslama, N sapma)
         float qn = q * F.Chord / (2f * Vs), pn = p * F.Span / (2f * Vs), rn = r * F.Span / (2f * Vs);
@@ -427,6 +458,12 @@ public sealed class FlAircraft : MonoBehaviour
         pos += Velocity * dt;
         float ang = Omega.magnitude * dt;
         if (ang > 1e-7f) rot = rot * Quaternion.AngleAxis(ang * Mathf.Rad2Deg, Omega.normalized);
+        if (Mathf.Abs(TurnBoost) > 0.01f && !OnGround)
+        {
+            Quaternion yaw = Quaternion.AngleAxis(TurnBoost * dt, Vector3.up);     // Kolay: takip donusunde ek donus hizi
+            rot = yaw * rot;
+            Velocity = yaw * Velocity;
+        }
         rot.Normalize();
         t.SetPositionAndRotation(pos, rot);
 
@@ -497,7 +534,7 @@ public sealed class FlAircraft : MonoBehaviour
                     float fpm = -vp.y * 196.85f;
                     _lastAirborne = Time.time + 999f;
                     OnTouchdown?.Invoke(fpm, true);
-                    if (fpm > 1100f) { Crash("HARD LANDING - " + Mathf.RoundToInt(fpm) + " FPM"); return false; }
+                    if (fpm > 1100f) { Crash("HARD LANDING, " + Mathf.RoundToInt(fpm) + " FPM"); return false; }
                 }
                 if (w == 0 && pen > 0.9f && -vp.y > 3f) { Crash("NOSE GEAR COLLAPSED"); return false; }
 
@@ -642,7 +679,8 @@ public sealed class FlAircraft : MonoBehaviour
         {
             // yerde kalkis: lövye geri = ~3 derece/sn burun kaldirma (gercekci rotasyon), birakinca acı korunur
             float qCmd = c.Pitch * 3.2f * Mathf.Deg2Rad;
-            if (Pitch > 12.5f) qCmd = Mathf.Min(qCmd, (12.5f - Pitch) * Mathf.Deg2Rad * 1.5f);
+            float top = Frame.RotateMax;
+            if (Pitch > top) qCmd = Mathf.Min(qCmd, (top - Pitch) * Mathf.Deg2Rad * 1.5f);
             float err = qCmd - q;
             _pitchInt = Mathf.Clamp(_pitchInt + err * 3f * sched * dt, -1f, 1f);
             float target = Mathf.Clamp(err * 4f * sched + _pitchInt + (c.Pitch > 0.1f ? 0.25f : 0f), -1f, 1f);
@@ -662,7 +700,7 @@ public sealed class FlAircraft : MonoBehaviour
         {
             float pMax = (Assist == FlAssist.Easy ? Frame.RollRateEasy : Frame.RollRateNormal) * Mathf.Deg2Rad;
             float pCmd;
-            float bankLimit = Assist == FlAssist.Easy ? Frame.BankLimitEasy : Frame.BankLimitNormal;
+            float bankLimit = Assist == FlAssist.Easy ? Mathf.Min(Frame.BankLimitEasy, 9f + Mathf.Max(0f, RadioAlt - 5f) * 0.38f) : Frame.BankLimitNormal;   // Kolay: alcakta kanat yere degmez
             if (Assist == FlAssist.Easy)
             {
                 // Kolay: lövye yatis ACISI ister (yarim lövye = yarim yatis, tutunca o aciyla donmeye devam eder);
@@ -705,12 +743,15 @@ public sealed class FlAircraft : MonoBehaviour
     // ------------------------------------------------------------------ gorsel
     private void UpdateVisuals(float dt)
     {
-        if (_gear != null)
+        _rig?.Update(dt, Elevator, Aileron, Rudder, FlapPos, Spoilers ? 1f : 0f, GearPos, N1 * Mathf.Clamp01(ThrustScale + 0.15f));
+        if (Frame.TailSit > 0f)
         {
-            float g = Mathf.SmoothStep(0f, 1f, GearPos);
-            _gear.localPosition = new Vector3(0f, (1f - g) * 0.16f, 0f);
-            _gear.localScale = new Vector3(1f, Mathf.Max(0.05f, g), 1f);
-            _gear.gameObject.SetActive(GearPos > 0.02f);
+            float want = OnGround ? Frame.TailSit * (1f - Mathf.Clamp01((Ias - 45f) / 45f)) : 0f;
+            _sit = Mathf.MoveTowards(_sit, want, dt * 9f);
+            Quaternion q = Quaternion.Euler(-_sit, 0f, 0f);
+            Vector3 pv = new Vector3(0f, Frame.MainL.y, 1.2f);
+            _visual.localRotation = q;
+            _visual.localPosition = pv - q * pv;
         }
     }
 

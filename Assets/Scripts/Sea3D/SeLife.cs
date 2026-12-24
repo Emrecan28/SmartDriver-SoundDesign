@@ -3,9 +3,9 @@ using UnityEngine;
 
 /// <summary>
 /// Denizdeki canli hayat (az, gercekci, dikkat cekici):
-///  - Yunus surusu: acik ve derin denizde tekne hizlaninca 2-4 yunus burnun onunde / yaninda yuzer (bow riding),
-///    aralarla sudan kavis cizerek sicrar; suya girip cikarken su sicrar. Tekne yavaslayinca dalip gider. Tekne
-///    yavasken arada bir onunden capraz gecen bir suru gorunur. Liman ve kiyi yakininda yunus cikmaz.
+///  - Yunus surusu: belli araliklarla (70-130 sn) sadece derin acik denizde, tekneden uzakta (50-85 m) 2-4 yunus
+///    belirir; tekneyi takip etmez, kendi rotasinda kendi hizinda (4.5-6 m/sn) yuzer. Cogu zaman nefes icin sirtini
+///    gosterir, arada bir sicrar. Tekne 25 m'den fazla yaklasirsa uzaga doner. Liman ve kiyi yakininda cikmaz.
 ///  - Martilar: kiyiya / limana yakinken teknenin ustunde daireler cizer, kanat cirpar, suzulur, donuste yatar.
 ///  - Balik sicramasi: tekne yavas / dururken cevrede arada bir gumus bir balik sudan sicrar.
 /// Toplam birkac nesne; performansa yuk degil.
@@ -39,8 +39,9 @@ public sealed class SeLife : MonoBehaviour
     private Vector3 _fishA, _fishB;
     private float _fishT0, _fishDur, _fishH, _fishWait = 6f;
     private bool _fishOn;
-    private float _podT, _nextPod = 20f, _envT;
-    private bool _podFree, _deep, _coast;
+    private float _podT, _nextPod = 40f, _envT;
+    private bool _deep, _coast;
+    private float _podSpeed = 5.5f;
     private Vector3 _podPos, _podDir, _gullC;
 
     public static SeLife Create(Transform parent, SeBoat boat, FlWorld world)
@@ -139,18 +140,22 @@ public sealed class SeLife : MonoBehaviour
     private void Dolphins(float dt, Vector3 bp)
     {
         if (_pod.Count == 0) return;
-        float u = _b.U;
         if (_podT <= 0f && !AnyActive())
         {
+            // belli araliklarla, sadece derin acik denizde, tekneden uzakta bir suru belirir
             _nextPod -= dt;
             if (_nextPod > 0f || !_deep || _b.Frozen) return;
-            _nextPod = Random.Range(45f, 90f);
-            _podT = Random.Range(26f, 42f);
-            _podFree = u < 5f;
+            _nextPod = Random.Range(70f, 130f);
+            _podT = Random.Range(16f, 26f);
             Vector3 f0 = _b.Forward, r0 = _b.Right;
             float side0 = Random.value < 0.5f ? -1f : 1f;
-            _podPos = bp + f0 * Random.Range(30f, 55f) + r0 * (side0 * 50f);
-            _podDir = -r0 * side0;
+            _podPos = bp + f0 * Random.Range(50f, 85f) + r0 * (side0 * Random.Range(35f, 60f));
+            // kendi rotasinda yuzer: ya teknenin onunden capraz gecer ya da ayni yone uzaktan eslik eder
+            Vector3 dir = Random.value < 0.65f ? -r0 * side0 : f0;
+            dir = Quaternion.Euler(0f, Random.Range(-30f, 30f), 0f) * dir;
+            dir.y = 0f;
+            _podDir = dir.sqrMagnitude > 0.01f ? dir.normalized : f0;
+            _podSpeed = Random.Range(4.5f, 6.2f);   // yunusun rahat seyir hizi (~9-12 knot)
             int n = Random.Range(2, 5);
             for (int i = 0; i < _pod.Count; i++)
             {
@@ -160,40 +165,38 @@ public sealed class SeLife : MonoBehaviour
                 d.Above = false;
                 d.R.enabled = false;
                 d.Phase = Random.value;
-                d.Period = Random.Range(2.3f, 3.2f);
-                d.Jump = Random.Range(0.6f, 1.25f);
+                d.Period = Random.Range(2.6f, 3.6f);
+                d.Jump = NextJump();
                 d.Side = i % 2 == 0 ? 1f : -1f;
-                d.Lat = Random.Range(1.2f, 3.5f) + (i / 2) * 2.2f;
-                d.Ahead = Random.Range(-1f, 7f);
+                d.Lat = Random.Range(1.4f, 2.8f) + (i / 2) * 2.4f;
+                d.Ahead = Random.Range(-3f, 3f);
             }
             return;
         }
         _podT -= dt;
-        if (!_deep || (!_podFree && u < 3.2f)) _podT = Mathf.Min(_podT, 0f);      // kiyiya yaklasti / tekne yavasladi: dalip gider
-        if (_podFree) _podPos += _podDir * (6.5f * dt);
-        float spd = _podFree ? 6.5f : Mathf.Max(u, 4f);
+        if (!_deep) _podT = Mathf.Min(_podT, 0f);                                 // kiyiya yaklasti: dalip gider
+        // tekneye fazla yaklasmaz: 25 m icine girerse yavasca uzaga doner; cok uzaklasinca dalar
+        Vector3 away = _podPos - bp;
+        away.y = 0f;
+        float dist = away.magnitude;
+        if (dist < 25f && dist > 0.1f) _podDir = Vector3.Slerp(_podDir, away / dist, Mathf.Clamp01(dt * 1.1f)).normalized;
+        if (dist > 170f) _podT = Mathf.Min(_podT, 0f);
+        _podPos += _podDir * (_podSpeed * dt);
+        float spd = _podSpeed;
         const float jf = 0.36f;                                                   // dongunun sudan disarida gecen kismi
         for (int i = 0; i < _pod.Count; i++)
         {
             Dolphin d = _pod[i];
             if (!d.Active) { d.R.enabled = false; continue; }
-            Vector3 f, anchor;
-            if (_podFree)
-            {
-                f = _podDir;
-                anchor = _podPos + Vector3.Cross(Vector3.up, f) * (d.Side * d.Lat * 1.4f) + f * d.Ahead;
-            }
-            else
-            {
-                f = _b.Forward;
-                anchor = bp + f * (_b.Length * 0.5f + 1.5f + d.Ahead) + _b.Right * (d.Side * (_b.Beam * 0.5f + d.Lat));
-            }
+            Vector3 f = _podDir;
+            Vector3 anchor = _podPos + Vector3.Cross(Vector3.up, f) * (d.Side * d.Lat * 1.4f) + f * d.Ahead;
             if (!d.Placed) { d.Pos = anchor; d.Placed = true; }
             d.Pos = Vector3.Lerp(d.Pos, anchor, Mathf.Clamp01(dt * 2.5f));
             d.Phase += dt / d.Period;
             if (d.Phase >= 1f)
             {
                 d.Phase -= 1f;
+                d.Jump = NextJump();
                 if (_podT <= 0f) { d.Active = false; d.R.enabled = false; continue; }
             }
             float sea = FlSea.Height(_w, d.Pos.x, d.Pos.z);
@@ -204,18 +207,21 @@ public sealed class SeLife : MonoBehaviour
                 y = sea - 0.4f + amp * Mathf.Sin(s * Mathf.PI);
                 float dy = amp * Mathf.PI * Mathf.Cos(s * Mathf.PI) / (jf * d.Period);
                 pitch = -Mathf.Atan2(dy, spd) * Mathf.Rad2Deg;
-                if (!d.Above) { d.Above = true; Splash(d.Pos + f * 0.8f, 0.6f); }
+                if (!d.Above) { d.Above = true; Splash(d.Pos + f * 0.8f, d.Jump > 0.5f ? 0.6f : 0.25f); }
             }
             else
             {
                 y = sea - 1.6f;
                 pitch = 0f;
-                if (d.Above) { d.Above = false; Splash(d.Pos, 1f); }
+                if (d.Above) { d.Above = false; Splash(d.Pos, d.Jump > 0.5f ? 1f : 0.35f); }
             }
             d.R.enabled = d.Phase < jf + 0.03f;
             d.T.SetPositionAndRotation(new Vector3(d.Pos.x, y, d.Pos.z), Quaternion.LookRotation(f) * Quaternion.Euler(pitch, 0f, Mathf.Sin(d.Phase * 6.283f) * 5f));
         }
     }
+
+    /// <summary>Cogu nefes icin sirtini gosterip dalar; arada bir (her 4 kezden ~1) sudan tam sicrar.</summary>
+    private static float NextJump() => Random.value < 0.25f ? Random.Range(0.7f, 1.1f) : Random.Range(0.12f, 0.3f);
 
     private bool AnyActive()
     {

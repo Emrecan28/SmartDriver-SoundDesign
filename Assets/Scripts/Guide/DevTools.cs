@@ -92,6 +92,7 @@ public static class DevTools
         ResetCareer("captain", 30);
         FlightGame3D.ResetProgress();
         SeGame.ResetProgress();
+        TaxiProgress.ResetProgress();
         PlayerPrefs.Save();
         Debug.Log("[Dev] Ilerleme sifirlandi (coin ve araclar korundu).");
     }
@@ -168,6 +169,11 @@ public sealed class DevOverlay : MonoBehaviour
         _panel.AddButton(v, "ui_btn_purple", "3D SEA (BETA)", 240f, 0f, () => { _panel.Close(); SeaPicker(); }, null, 42f, 15f);
         _panel.AddButton(v, "ui_btn_green", "UNLOCK EVERYTHING", 240f, 0f, () => { DevTools.UnlockEverything(); Toast("ALL LEVELS, FLIGHTS, MISSIONS\nAND VEHICLES UNLOCKED"); }, null, 42f, 15f);
         _panel.AddButton(v, "ui_btn_yellow", "+10,000 COINS", 240f, 0f, () => { DevTools.AddCoins(10000); Toast("+10,000 COINS"); }, null, 42f, 15f);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        _panel.AddButton(v, "ui_btn_red", "LIVES = 0", 116f, -62f, () => { Lives.DevSet(0); Toast("LIVES = 0"); }, null, 36f, 13f, false);
+        _panel.AddButton(v, "ui_btn_green", "LIVES = 5", 116f, 62f, () => { Lives.DevSet(5); Toast("LIVES = 5"); }, null, 36f, 13f);
+        _panel.AddButton(v, "ui_btn_blue", "FORGET TEST PURCHASES", 240f, 0f, () => { StoreCatalog.DevForget(); Toast("NO ADS IS NOT OWNED ANYMORE\n(RETURN TO THE MENU)"); }, null, 36f, 13f);
+#endif
         _panel.AddToggleRow(v, "ui_icon_star", "ALWAYS SHOW TUTORIALS", () => DevTools.ForceTutorials, val => DevTools.ForceTutorials = val);
         _panel.AddToggleRow(v, "ui_icon_star", "TIPS & HINTS", () => GuideProgress.Enabled, val => GuideProgress.Enabled = val);
         _panel.AddToggleRow(v, "ui_icon_star", "3D CAR GRAPHICS", () => Car3DSettings.Enabled, val => Car3DSettings.Enabled = val);

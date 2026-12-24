@@ -116,10 +116,10 @@ TextureImporter:
       name: map (1)_0
       rect:
         serializedVersion: 2
-        x: 862
-        y: 195
-        width: 1092
-        height: 1075
+        x: 0
+        y: 0
+        width: 546
+        height: 537
       alignment: 0
       pivot: {x: 0, y: 0}
       border: {x: 0, y: 0, z: 0, w: 0}

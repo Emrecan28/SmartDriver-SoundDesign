@@ -151,6 +151,36 @@ float FlGGX(float nh, float rough)
     return a2 / (3.14159 * d * d);
 }
 
+// ---- parlak boya / cam yansimasi (araba, garaj): dokusuz, hesapla
+float4 _FlStudio;     // x: 0 kapali, 1 studyo (tavan isik kutulari), 2 acik hava (ufuk + bina siluetleri); y: guc
+
+float3 FlGlossEnv(float3 R, float rough)
+{
+    float e = 0.015 + rough * 0.3;
+    float up = R.y;
+    if (_FlStudio.x < 1.5)
+    {
+        float3 c = lerp(float3(0.045, 0.045, 0.05), float3(0.42, 0.43, 0.45), smoothstep(-0.05 - e, 0.05 + e, up));
+        c = lerp(c, float3(0.085, 0.09, 0.105), smoothstep(0.08, 0.5, up));
+        float2 p = R.xz / max(up, 0.04);
+        float band = 0.0;
+        [unroll] for (int k = -1; k <= 1; k++) band += 1.0 - smoothstep(0.24 - e, 0.27 + e * 2.0, abs(p.x - k * 1.25));
+        band *= (1.0 - smoothstep(2.0, 2.6, abs(p.y))) * smoothstep(0.16, 0.3, up);
+        c += band * float3(3.6, 3.55, 3.4);
+        float2 az = normalize(R.xz + 1e-4);
+        float box = smoothstep(0.80 - e, 0.86 + e, dot(az, float2(-0.70, -0.714))) + 0.6 * smoothstep(0.88 - e, 0.93 + e, dot(az, float2(0.99, 0.14)));
+        c += box * smoothstep(0.02, 0.06 + e, up) * (1.0 - smoothstep(0.34 - e, 0.38 + e, up)) * float3(1.7, 1.72, 1.8);
+        return c;
+    }
+    float3 sky = FlSkyColor(float3(R.x, max(up, 0.0), R.z));
+    float a = atan2(R.z, R.x);
+    float sil = 0.10 + 0.05 * sin(a * 5.0) * sin(a * 3.0 + 1.0) + 0.035 * smoothstep(-0.1, 0.1, sin(a * 17.0));
+    float3 town = _FlHorizonCol.rgb * 0.26 + _FlGroundCol.rgb * 0.2;
+    float3 road = _FlGroundCol.rgb * 0.3 + _FlHorizonCol.rgb * 0.05;
+    float3 o = lerp(town, sky, smoothstep(sil - e, sil + e, up));
+    return lerp(road, o, smoothstep(-0.03 - e, 0.01 + e, up));
+}
+
 float3 FlShade(Varyings i, float facing, float shadow)
 {
     float flags = floor(i.mat.w + 0.5);
@@ -187,11 +217,16 @@ float3 FlShade(Varyings i, float facing, float shadow)
     if (isDecal > 0.5)
     {
         float3 nO = normalize(i.nrmOS);
-        float2 tuv = (i.posOS.xz - _TopRect.xy) / max(_TopRect.zw - _TopRect.xy, 1e-4);
+        // ust doku ikiye bolunur: sol yarisi ustten, sag yarisi alttan gorunus (yalniz sag kanat cizilir, sol aynasi)
+        float2 tuv = (float2(abs(i.posOS.x), i.posOS.z) - _TopRect.xy) / max(_TopRect.zw - _TopRect.xy, 1e-4);
+        tuv.x = min(tuv.x, 0.998) * 0.5 + (nO.y < 0.0 ? 0.5 : 0.0);
         float2 suv = (float2(i.posOS.z, i.posOS.y) - _SideRect.xy) / max(_SideRect.zw - _SideRect.xy, 1e-4);
         float4 dt = SAMPLE_TEXTURE2D(_DecalTop, sampler_DecalTop, tuv);
         float4 ds = SAMPLE_TEXTURE2D(_DecalSide, sampler_DecalSide, suv);
-        float inT = step(0.0, tuv.x) * step(tuv.x, 1.0) * step(0.0, tuv.y) * step(tuv.y, 1.0);
+        // renk alfa ile carpili saklanir (kenarda koyu sacak olmasin)
+        dt.rgb /= max(dt.a, 0.004);
+        ds.rgb /= max(ds.a, 0.004);
+        float inT = step(0.0, tuv.y) * step(tuv.y, 1.0);
         float inS = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
         float wSide = smoothstep(0.35, 0.65, abs(nO.x));
         float wTop = (1.0 - wSide) * smoothstep(0.25, 0.6, abs(nO.y));
@@ -200,6 +235,8 @@ float3 FlShade(Varyings i, float facing, float shadow)
         float dark = ds.a * wSide * inS * step(dot(ds.rgb, float3(0.33, 0.33, 0.33)), 0.2);
         rough = lerp(rough, 0.04, dark);
         coat = lerp(coat, 1.0, dark);
+        metal *= 1.0 - max(ds.a * wSide * inS, dt.a * wTop * inT);      // boyali yer parlak metal gibi davranmaz
+        albedo *= i.color.a;                                             // pisirilmis ortam golgesi
     }
 
     // --- tekne yuzey desenleri (tik guverte, kapitone deri, karbon, kaymaz zemin): kose alfa = desen*32 + cm
@@ -377,11 +414,17 @@ float3 FlShade(Varyings i, float facing, float shadow)
 
     float3 R = reflect(-V, N);
     float3 env = FlSkyColor(R);
+    float coatK = 0.55;
+    if (_FlStudio.x > 0.5 && isWater < 0.5 && isGround < 0.5 && (coat > 0.5 || isGlass > 0.5 || (metal > 0.45 && _FlStudio.x < 1.5)))
+    {
+        env = lerp(env, FlGlossEnv(R, (coat > 0.5 || isGlass > 0.5) ? 0.04 : rough), _FlStudio.y);
+        coatK = lerp(0.55, 1.0, _FlStudio.y);
+    }
     float envK = (1.0 - rough) * (1.0 - rough);
     col += env * F * envK * (0.5 + 0.5 * metal) * lerp(0.6, 1.0, shadow);
     // vernik (araba boyasi gibi parlak kat)
     float coatSpec = min(FlGGX(nh, 0.08) * 0.25, 60.0);
-    col += (env * (0.04 + 0.96 * fres) * 0.55 + coatSpec * 0.04 * _FlSunCol.rgb * sunVis) * coat;
+    col += (env * (0.04 + 0.96 * fres) * coatK + coatSpec * 0.04 * _FlSunCol.rgb * sunVis) * coat;
 
     if (isGlass > 0.5)
     {

@@ -56,6 +56,9 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
     private Rect _lastSafe;
     private float _fitDist = 60f, _fitShift;
     private Vector3 _fitCenter;
+    private float _fitDistBack, _fitShiftBack;   // tabla ters dururken (180 derece)
+    private float _yaw, _zoom = 1f;
+    private Vector3 _sunDir;
     private int _mask2D = ~0;
 
     /// <summary>3D gorunum calisiyor mu (dokunma / rehber donusumleri buna gore yapilir).</summary>
@@ -67,6 +70,7 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         public Transform Src;
         public BoxCollider2D Box;
         public bool Player;
+        public MeshRenderer SirenA, SirenB;
         public Transform T, Model;
         public MeshRenderer R;
         public MaterialPropertyBlock Mpb;
@@ -83,7 +87,7 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
     public static void Ensure()
     {
         if (Instance != null) return;
-        if (!Car3DSettings.Enabled || !Car3DSettings.Available) return;
+        if (!Car3DSettings.Enabled || !Car3DSettings.Available) { GeneratedLevels.PaintFallbackMap(); return; }
         if (FindFirstObjectByType<TopDownStepMove2D>() == null) return;
         Camera main = Camera.main;
         if (main == null || !main.orthographic) return;
@@ -112,8 +116,12 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        for (int i = 0; i < _sirenMeshes.Count; i++) if (_sirenMeshes[i] != null) Destroy(_sirenMeshes[i]);
+        _sirenMeshes.Clear();
         Board3D.Clear(this);
         if (_puffMesh != null) Destroy(_puffMesh);
+        if (_markMesh != null) Destroy(_markMesh);
+        if (_markMat != null) Destroy(_markMat);
         FlRender.Release();
     }
 
@@ -122,6 +130,15 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         if (_cam2D == null) return false;
         int level = LevelNumber(SceneManager.GetActiveScene().name);
         CarWorld3D.Theme theme = CarWorld3D.ThemeFor(level);
+        bool golden = theme == CarWorld3D.Theme.Autumn;
+        // 51+: ortam sahneden degil bolumden gelir; cevre de bolume gore dizilir
+        int cur = LevelProgression.GetCurrentLevel();
+        if (GeneratedLevels.TryLook(cur, out string look, out bool gold) && System.Enum.TryParse(look, true, out CarWorld3D.Theme own))
+        {
+            theme = own;
+            golden = gold || own == CarWorld3D.Theme.Autumn;
+            level = cur;
+        }
 
         // --- 3D kamera (perspektif, temel kamera); 2D kamera ustte overlay ama hicbir sey cizmez
         GameObject cg = new GameObject("Cam3D");
@@ -161,10 +178,12 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         d3.cameraStack.Add(_cam2D);
 
         // --- isik / atmosfer
-        FlEnv.TimeOfDay tod = theme == CarWorld3D.Theme.Night ? FlEnv.TimeOfDay.Dusk : theme == CarWorld3D.Theme.Autumn ? FlEnv.TimeOfDay.Golden : FlEnv.TimeOfDay.Day;
+        FlEnv.TimeOfDay tod = theme == CarWorld3D.Theme.Night ? FlEnv.TimeOfDay.Dusk : golden ? FlEnv.TimeOfDay.Golden : FlEnv.TimeOfDay.Day;
         FlEnv.Apply(tod);
+        Shader.SetGlobalVector(FlEnv.StudioId, new Vector4(2f, 1f, 0f, 0f));
         FlRender.SetupScene(transform, tod);
-        CarWorld3D.ApplyLighting(theme);
+        CarWorld3D.ApplyLighting(theme, golden, level >= GeneratedLevels.FirstLevel);
+        _sunDir = Shader.GetGlobalVector("_FlSunDir");
 
         // --- dunya
         _world = CarWorld3D.Build(transform, theme, level);
@@ -182,11 +201,14 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         HideSprites();
         _introT = 0f;
         SyncCamera(0f);
+        if (_world.Robotic && GeneratedLevels.Spins(cur)) BoardSpin.Attach(this);
+        ThemeIntro.Attach(gameObject, cur);
         return true;
     }
 
     private void Revert()
     {
+        GeneratedLevels.PaintFallbackMap();
         if (_cam2D != null)
         {
             UniversalAdditionalCameraData d2 = _cam2D.GetUniversalAdditionalCameraData();
@@ -198,6 +220,7 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
             _cam2D.cullingMask = _mask2D;
         }
         for (int i = 0; i < _hidden.Count; i++) if (_hidden[i] != null) _hidden[i].forceRenderingOff = false;
+        for (int i = 0; i < _sirenMeshes.Count; i++) if (_sirenMeshes[i] != null) Destroy(_sirenMeshes[i]);
         Destroy(gameObject);
     }
 
@@ -213,7 +236,7 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
     private void OnCarSelected(string id)
     {
         for (int i = 0; i < _mirrors.Count; i++)
-            if (_mirrors[i].Player) SetModel(_mirrors[i], CarWorld3D.PlayerModel());
+            if (_mirrors[i].Player) SetModel(_mirrors[i], PlayerModelId());
     }
 
     // ------------------------------------------------------------------ arabalar
@@ -237,10 +260,15 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         m.Model = mo.transform;
         string spriteName = m.Sprite != null && m.Sprite.sprite != null ? m.Sprite.sprite.name : "";
         string gen = player ? null : GeneratedLevels.TrafficModelFor(src.name); // 51+ bolumlerde cesitli modeller
-        string id = player ? CarWorld3D.PlayerModel() : gen ?? CarWorld3D.TrafficModel(spriteName, BoxLength(m), src.GetInstanceID());
+        string id = player ? PlayerModelId() : gen ?? CarWorld3D.TrafficModel(spriteName, BoxLength(m), src.GetInstanceID());
         SetModel(m, id);
+        if (player) BuildMark(m);
         _mirrors.Add(m);
     }
+
+    /// <summary>Ambulans gorevinde oyuncunun araci ambulans; digerlerinde garajda secilen araba.</summary>
+    private static string PlayerModelId() =>
+        LevelTier.IsRescue(LevelProgression.GetCurrentLevel()) ? "t_ambulance" : CarWorld3D.PlayerModel();
 
     private float BoxLength(Mirror m) => m.Box.size.y * Mathf.Abs(m.Src.lossyScale.y);
     private float BoxWidth(Mirror m) => m.Box.size.x * Mathf.Abs(m.Src.lossyScale.x);
@@ -265,6 +293,77 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         m.ModelHeight = b.size.y * s;
         m.R.transform.localPosition = new Vector3(-b.center.x * s, -b.min.y * s, -b.center.z * s);
         m.R.transform.localScale = Vector3.one * s;
+        if (m.Player) BuildSiren(m, id == "t_ambulance", wid, len);
+    }
+
+    /// <summary>Ambulansin tavanina kirmizi / mavi yanip sonen tepe lambasi.</summary>
+    private void BuildSiren(Mirror m, bool on, float wid, float len)
+    {
+        if (m.SirenA != null) { Destroy(m.SirenA.transform.parent.gameObject); m.SirenA = m.SirenB = null; }
+        if (!on) return;
+        Transform root = new GameObject("Siren").transform;
+        root.SetParent(m.Model, false);
+        root.localPosition = new Vector3(0f, m.ModelHeight * 0.98f, len * 0.12f);
+        float w = wid * 0.2f, d = len * 0.07f, h = wid * 0.09f;
+        m.SirenA = SirenLamp(root, new Vector3(-w * 0.55f, 0f, 0f), new Vector3(w, h, d));
+        m.SirenB = SirenLamp(root, new Vector3(w * 0.55f, 0f, 0f), new Vector3(w, h, d));
+    }
+
+    private MeshRenderer SirenLamp(Transform parent, Vector3 pos, Vector3 size)
+    {
+        FlMeshBuilder b = new FlMeshBuilder();
+        b.Box(Vector3.zero, size, new FlMat(255, 255, 255, 0.3f));
+        Mesh mesh = b.ToMesh("siren");
+        _sirenMeshes.Add(mesh);
+        MeshRenderer r = FlEnv.Spawn("Lamp", parent, mesh, FlEnv.Lit, 0, false);
+        r.transform.localPosition = pos;
+        r.gameObject.layer = Car3DSettings.Layer;
+        return r;
+    }
+
+    // ------------------------------------------------------------------ oyuncu isareti
+    private const float MarkSpread = 0.95f;      // halenin disa tasmasi (m)
+    private Mesh _markMesh;
+    private Material _markMat;
+    private readonly PlayerGlow _glow = new PlayerGlow();
+
+    /// <summary>Kendi arabamizin altinda soluk, sicak bir isik: benzer renkli arabalarla karismasin.</summary>
+    private void BuildMark(Mirror m)
+    {
+        Shader sh = Resources.Load<Shader>("Car3D/CarMarker");
+        if (sh == null) return;
+        float hw = m.Box.bounds.size.x * K * 0.5f, hl = m.Box.bounds.size.y * K * 0.5f;
+        FlMeshBuilder b = new FlMeshBuilder();
+        b.Flat(new Vector3(0f, 0.035f, 0f), (hw + MarkSpread) * 2f, (hl + MarkSpread) * 2f, 0f, new FlMat(255, 255, 255, 1f));
+        _markMesh = b.ToMesh("PlayerMark");
+        _markMat = new Material(sh) { name = "PlayerMark" };
+        _markMat.SetVector("_Half", new Vector4(hw * 0.92f, hl * 0.95f, 0.75f, MarkSpread));
+        _markMat.SetFloat("_Alpha", 0f);
+        if (_world.Icy) _markMat.SetColor("_Color", new Color(1f, 0.62f, 0.05f, 1.9f));      // acik sari, buzun ustunde kayboluyor
+        FlEnv.Spawn("Mark", m.T, _markMesh, _markMat, 0, false).gameObject.layer = Car3DSettings.Layer;
+    }
+
+    /// <summary>Bolum basinda ve uzun sure dokunulmayinca yanar (PlayerGlow), hafif nefes alir.</summary>
+    private void TickMark(bool playing)
+    {
+        if (_markMat == null) return;
+        _markMat.SetFloat("_Alpha", _glow.Tick(playing) * (0.4f + 0.07f * Mathf.Sin(Time.unscaledTime * 2.4f)));
+    }
+
+    private readonly List<Mesh> _sirenMeshes = new List<Mesh>();
+    private MaterialPropertyBlock _sirenMpb;
+
+    private void FlashSiren(Mirror m)
+    {
+        if (m.SirenA == null) return;
+        if (_sirenMpb == null) _sirenMpb = new MaterialPropertyBlock();
+        bool phase = (int)(Time.unscaledTime * 5f) % 2 == 0;
+        _sirenMpb.SetColor("_Tint", phase ? new Color(1f, 0.12f, 0.1f, 1f) : new Color(0.35f, 0.08f, 0.08f, 1f));
+        _sirenMpb.SetFloat("_Emission", phase ? 2.2f : 0.2f);
+        m.SirenA.SetPropertyBlock(_sirenMpb);
+        _sirenMpb.SetColor("_Tint", !phase ? new Color(0.15f, 0.35f, 1f, 1f) : new Color(0.08f, 0.1f, 0.35f, 1f));
+        _sirenMpb.SetFloat("_Emission", !phase ? 2.2f : 0.2f);
+        m.SirenB.SetPropertyBlock(_sirenMpb);
     }
 
     private void UpdateMirror(Mirror m, float dt)
@@ -274,7 +373,10 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         if (m.T.gameObject.activeSelf != active) m.T.gameObject.SetActive(active);
         if (!active) return;
 
-        Vector3 c2 = m.Player ? m.Box.bounds.center : m.Src.TransformPoint(m.Box.offset);
+        // bitis cikisinda fizik kapalidir: kutu yerinde kalir, arabanin kendi konumu izlenir
+        bool physics = m.Player && m.Box.attachedRigidbody != null && m.Box.attachedRigidbody.simulated;
+        Vector3 c2 = physics ? m.Box.bounds.center : m.Src.TransformPoint(m.Box.offset);
+        if (m.Player) c2.y += GameplayStartSfx.OffsetY;   // bolum acilisi: araba asagidan gelir
         Vector3 pos = new Vector3(c2.x * K, 0f, c2.y * K);
         if (!m.Init) { m.LastPos = pos; m.Init = true; }
         Vector3 v = dt > 1e-5f ? (pos - m.LastPos) / dt : Vector3.zero;
@@ -303,6 +405,7 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
 
         float k = m.BaseScale > 1e-5f ? Mathf.Abs(m.Src.lossyScale.x) / m.BaseScale : 1f;
         m.T.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+        if (m.Player) { FlashSiren(m); TickMark(physics); }
         m.Model.localRotation = Quaternion.Euler(-m.Pitch, 0f, m.Roll);
         m.T.localScale = Vector3.one * k;
 
@@ -384,7 +487,15 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
             P(x0, y0, 1.6f), P(x1, y0, 1.6f), P(x0, y1, 2.4f), P(x1, y1, 2.4f)
         };
         _fitCenter = P((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, 0f);
-        Quaternion rot = Quaternion.Euler(Pitch, 0f, 0f);
+        _cam3D.aspect = aspect;
+        if (_world.Robotic) _fitCenter = P(_world.Pivot.x, _world.Pivot.y, 0f);   // tabla kendi merkezinde doner
+        FitFor(0f, pts, aspect, yTop, yBot, out _fitDist, out _fitShift);
+        if (_world.Robotic) FitFor(180f, pts, aspect, yTop, yBot, out _fitDistBack, out _fitShiftBack);
+    }
+
+    private void FitFor(float yaw, Vector3[] pts, float aspect, float yTop, float yBot, out float dist, out float shift)
+    {
+        Quaternion rot = Quaternion.Euler(Pitch, yaw, 0f);
         float tanY = Mathf.Tan(Fov * 0.5f * Mathf.Deg2Rad), tanX = tanY * aspect;
         float lo = 4f, hi = 600f;
         float yMin = 0f, yMax = 0f;
@@ -405,9 +516,8 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
             bool fits = !behind && xm <= 0.95f && (b - a) <= (yTop - yBot) * 0.98f;
             if (fits) { hi = d; yMin = a; yMax = b; } else lo = d;
         }
-        _fitDist = hi;
-        _fitShift = (yTop + yBot) * 0.5f - (yMin + yMax) * 0.5f;
-        _cam3D.aspect = aspect;
+        dist = hi;
+        shift = (yTop + yBot) * 0.5f - (yMin + yMax) * 0.5f;
     }
 
     private static Vector3 P(float x, float y, float h) => new Vector3(x * K, h, y * K);
@@ -423,18 +533,25 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         float shift = _fitShift;
         if (_introT >= 0f)
         {
-            _introT += dt;
+            if (!GameplayStartSfx.Playing || GameplayStartSfx.Rolling) _introT += dt;   // arabayla birlikte baslar
             float u = Mathf.Clamp01(_introT / 1.6f);
             float e = u * u * (3f - 2f * u);
             Vector3 player = _fitCenter;
-            for (int i = 0; i < _mirrors.Count; i++) if (_mirrors[i].Player && _mirrors[i].T != null) player = _mirrors[i].T.position;
+            for (int i = 0; i < _mirrors.Count; i++) if (_mirrors[i].Player && _mirrors[i].T != null) player = _mirrors[i].T.position - Vector3.forward * (GameplayStartSfx.OffsetY * K);
             pitch = Mathf.Lerp(24f, Pitch, e);
             dist = Mathf.Lerp(_fitDist * 0.32f, _fitDist, e);
             center = Vector3.Lerp(player + Vector3.up * 1.2f + Vector3.forward * 6f, _fitCenter, e);
             shift = Mathf.Lerp(0f, _fitShift, e);
             if (u >= 1f) _introT = -1f;
         }
-        Quaternion rot = Quaternion.Euler(pitch, 0f, 0f);
+        if (_yaw != 0f)
+        {
+            float back = 0.5f - 0.5f * Mathf.Cos(_yaw * Mathf.Deg2Rad);
+            dist = Mathf.Lerp(dist, _fitDistBack, back);
+            shift = Mathf.Lerp(shift, _fitShiftBack, back);
+        }
+        dist *= _zoom;
+        Quaternion rot = Quaternion.Euler(pitch, _yaw, 0f);
         Vector3 eye = center - rot * Vector3.forward * dist;
 
         // sarsinti (Fx.Shake)
@@ -450,6 +567,26 @@ public sealed class CarView3D : MonoBehaviour, IBoard3D
         proj.m12 = -shift;
         _cam3D.projectionMatrix = proj;
     }
+
+    /// <summary>Robotik platform bolumu mu (doner tabla).</summary>
+    public bool CanSpin => _ok && _world != null && _world.Robotic;
+
+    /// <summary>
+    /// Tablayi dondurur: kamera, gunes ve arka plan merkezin cevresinde birlikte doner. Oyun koordinatlari degismez;
+    /// dokunma ve ipucu kameradan hesaplandigi icin kendiliginden uyar. zoom: donerken biraz uzaklasmak icin.
+    /// </summary>
+    public void SetSpin(float yaw, float zoom)
+    {
+        if (!CanSpin) return;
+        _yaw = yaw;
+        _zoom = zoom;
+        _world.SetSpin(yaw);
+        Vector3 sun = Quaternion.Euler(0f, yaw, 0f) * _sunDir;
+        Shader.SetGlobalVector("_FlSunDir", sun);
+        if (RenderSettings.sun != null) RenderSettings.sun.transform.rotation = Quaternion.LookRotation(-sun);
+    }
+
+    public void SetAlarm(float level) { if (CanSpin) _world.Alarm(level); }
 
     /// <summary>Fx.Shake: 2D birimde guc -> metre.</summary>
     public void Shake(float strength, float duration)

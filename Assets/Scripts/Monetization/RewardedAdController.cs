@@ -52,7 +52,7 @@ public static class RewardedAdController
         int bonus = Mathf.Min(reward, cfg.doubleCoinsMaxBonus);
         return AddRewardedButton(panel, v, AdPlacements.DoubleCoins, "x2  +" + bonus + " COINS", () =>
         {
-            Wallet.Add(bonus);
+            Wallet.Add(bonus, "ad_double");
             if (coinText != null) coinText.text = "+" + (reward + bonus) + " COINS";
             Sfx.Celebrate();
             onGranted?.Invoke(bonus);

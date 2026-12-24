@@ -240,9 +240,10 @@ public sealed class FlCamera : MonoBehaviour
                 _yaw = Mathf.LerpAngle(_yaw, targetYaw, 1f - Mathf.Exp(-dt * (Target.OnGround ? 6f : 3.2f)));
                 _pitch = Mathf.Lerp(_pitch, targetPitch, 1f - Mathf.Exp(-dt * 2.5f));
                 Quaternion rot = Quaternion.Euler(_pitch + _orbitPitch, _yaw + _orbitYaw, 0f);
-                float dist = (close ? 34f : 62f) * (Cam.aspect < 1f ? 1.05f : 1f);
+                float size = Mathf.Clamp(Target.Frame.ViewSize / 36f, 0.42f, 1.4f);
+                float dist = (close ? 34f : 60f) * size * (Cam.aspect < 1f ? 1.05f : 1f);
                 dist += Mathf.Clamp(speed - 60f, 0f, 120f) * 0.05f;
-                Vector3 pivot = tp + Vector3.up * (close ? 4f : 6f);
+                Vector3 pivot = tp + Vector3.up * ((close ? 4f : 6f) * size);
                 Vector3 want = pivot - rot * Vector3.forward * dist;
                 // arazinin altina girme
                 if (FlWorld.Instance != null)

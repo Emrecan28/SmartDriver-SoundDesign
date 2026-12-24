@@ -553,7 +553,6 @@ public sealed class FlSonic : MonoBehaviour
     public float MaxMach { get; private set; }
     public System.Action OnBoom;
 
-    private static AudioClip _boomClip;
     private static readonly Color VaporA = new Color(0.97f, 0.98f, 1f, 0.55f), VaporB = new Color(0.92f, 0.94f, 0.98f, 0f);
 
     public static FlSonic Attach(FlAircraft plane, FlCamera cam, FlHud hud)
@@ -567,17 +566,13 @@ public sealed class FlSonic : MonoBehaviour
     private void Build()
     {
         // kuyruk / govde / kanat olculeri: model sinirlarindan
-        if (_p.Visual != null)
+        FlPlaneSpec sp = _p.Frame.Spec;
+        if (sp != null)
         {
-            MeshFilter mf = _p.Visual.GetComponentInChildren<MeshFilter>();
-            if (mf != null && mf.sharedMesh != null)
-            {
-                Bounds b = mf.sharedMesh.bounds;
-                float s = _p.Visual.localScale.x;
-                _tail = _p.Visual.localPosition + new Vector3(b.center.x * s, b.center.y * s, b.min.z * s + 0.6f);
-                _len = Mathf.Max(8f, b.size.z * s);
-                _halfSpan = Mathf.Clamp(b.extents.x * s * 0.94f, 3f, 9f);
-            }
+            _tail = new Vector3(0f, sp.Engine.y, sp.Engine.z);
+            _nozzleX = sp.Engine.x;
+            _len = Mathf.Max(8f, sp.Length);
+            _halfSpan = Mathf.Clamp(sp.Span * 0.94f, 3f, 9f);
         }
         Transform root = transform.parent != null ? transform.parent : transform;
         _flame = FlParticles.Create(root, "AfterburnerFx", 260, true, transform);
@@ -757,69 +752,7 @@ public sealed class FlSonic : MonoBehaviour
         OnBoom?.Invoke();
     }
 
-    /// <summary>
-    /// Ses patlamasi: N-dalgasi (on ve arka sok, iki keskin "cat"), govdeyi sarsan 38 Hz basinc darbesi,
-    /// 3 sn suren yuvarlanan gok gurultusu + seyrek citirtilar, yerden iki yansima.
-    /// </summary>
-    private static void PlayBoom()
-    {
-        if (!GameSettings.Sound) return;
-        if (_boomClip == null)
-        {
-            const int rate = 44100;
-            const float dur = 3.4f;
-            int n = (int)(rate * dur);
-            float[] dry = new float[n];
-            uint rng = 1357911u;
-            float hi = 0f, hi2 = 0f, t1 = 0f, t2 = 0f, t3 = 0f, crack = 0f, crackLp = 0f;
-            float aHi = 1f - Mathf.Exp(-6.2831853f * 5200f / rate);
-            float aT = 1f - Mathf.Exp(-6.2831853f * 85f / rate), aT2 = 1f - Mathf.Exp(-6.2831853f * 32f / rate);
-            float aC = 1f - Mathf.Exp(-6.2831853f * 2600f / rate);
-            const float nLen = 0.135f;
-            for (int i = 0; i < n; i++)
-            {
-                float t = i / (float)rate;
-                rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
-                float nz = (rng & 0xFFFFFF) / 8388608f - 1f;
-                // N-dalgasi: ani +1, dogrusal -1'e iner, ani sifir (iki sok)
-                float nw = t < nLen ? 1f - 2f * (t / nLen) : 0f;
-                hi += (nw - hi) * aHi;
-                hi2 += (hi - hi2) * aHi;
-                // govde darbesi
-                float thump = t < 0.7f ? Mathf.Sin(6.2831853f * 38f * t) * Mathf.Exp(-t * 7.5f) * 0.9f : 0f;
-                // yuvarlanan gurultu: iki kademe alcak geciren gurultu, yavas genlik dalgasi
-                t1 += (nz - t1) * aT;
-                t2 += (t1 - t2) * aT;
-                t3 += (t2 - t3) * aT2;
-                float roll = 0.65f + 0.35f * Mathf.Sin(6.2831853f * 1.3f * t + 0.6f * Mathf.Sin(6.2831853f * 0.37f * t));
-                float rumble = (t2 * 7f + t3 * 9f) * Mathf.Exp(-t * 1.05f) * Mathf.Clamp01((t - 0.04f) * 6f) * roll;
-                // seyrek citirti (ilk 1.4 sn)
-                if (t < 1.4f && (rng & 0xFFFF) < 9 * Mathf.Exp(-t * 2f)) crack = (nz > 0f ? 1f : -1f) * 0.7f;
-                crackLp += (crack - crackLp) * aC;
-                crack *= 0.995f;
-                float s = hi2 * 1.25f + thump + rumble + crackLp * 0.35f;
-                dry[i] = s;
-            }
-            float[] d = new float[n];
-            int e1 = (int)(0.085f * rate), e2 = (int)(0.21f * rate);
-            for (int i = 0; i < n; i++)
-            {
-                float s = dry[i] + (i >= e1 ? dry[i - e1] * 0.42f : 0f) + (i >= e2 ? dry[i - e2] * 0.22f : 0f);
-                s = s / (1f + Mathf.Abs(s));
-                float t = i / (float)rate;
-                d[i] = s * Mathf.Clamp01((dur - t) / 0.5f);
-            }
-            _boomClip = AudioClip.Create("sonic_boom", n, 1, rate, false);
-            _boomClip.SetData(d, 0);
-        }
-        GameObject go = new GameObject("SonicBoom");
-        AudioSource src = go.AddComponent<AudioSource>();
-        src.spatialBlend = 0f;
-        src.clip = _boomClip;
-        src.volume = 1f;
-        src.Play();
-        Destroy(go, _boomClip.length + 0.2f);
-    }
+    private static void PlayBoom() => Sfx.Clip(Sfx.SonicBoomClip, 1f);
 }
 
 /// <summary>
@@ -842,9 +775,9 @@ public sealed class FlEngineFire : MonoBehaviour
     {
         FlEngineFire f = plane.gameObject.AddComponent<FlEngineFire>();
         f._p = plane;
-        Vector3[] hp = plane.Frame.HardPoints;
-        // carpisma noktalari 3/4 = motor gondollarinin alti; egzoz biraz yukarida ve geride
-        f._eng = new[] { hp[3] + new Vector3(0f, 0.95f, -2.3f), hp[4] + new Vector3(0f, 0.95f, -2.3f) };
+        // egzoz agizlari: modelin kendi motor noktasi
+        Vector3 en = plane.Frame.Spec != null ? plane.Frame.Spec.Engine : new Vector3(5.7f, -1.6f, 2f);
+        f._eng = new[] { new Vector3(-en.x, en.y, en.z), en };
         f._prev = new Vector3[2];
         Transform root = plane.transform.parent != null ? plane.transform.parent : plane.transform;
         f._fire = FlParticles.Create(root, "EngineFireFx", 240, true, plane.transform);
@@ -923,16 +856,16 @@ public sealed class FlEngineFire : MonoBehaviour
     }
 }
 
-/// <summary>Basit prosedurel motor ugultusu (dizel / pervane / gemi makinesi): dusuk frekans + harmonikler + gurultu.</summary>
+/// <summary>Yardimci araclarin dizel motoru (cekici, romorkor, gemi makinesi): alti silindirli PulseEngine.</summary>
 [RequireComponent(typeof(AudioSource))]
 public sealed class FlHum : MonoBehaviour
 {
     private float _base = 38f, _vol = 0.2f;
     private volatile float _load, _gain;
-    private double _ph;
-    private float _lp, _cur;
-    private uint _rng = 2463534242u;
+    private float _cur;
     private int _rate = 44100;
+    private PulseEngine _eng;
+    private Surround _air;
 
     public static FlHum Create(Transform parent, float baseHz, float volume)
     {
@@ -947,6 +880,9 @@ public sealed class FlHum : MonoBehaviour
         h._base = baseHz;
         h._vol = volume;
         h._rate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 44100;
+        h._eng = new PulseEngine(h._rate) { Cyl = 6, Pipe = 3.6f, Header = 1f, Reflect = 0.48f, Cut = 700f, Rough = 0.1f, Air = 0.45f, Intake = 0.16f, Clatter = 0.26f, Drive = 1.5f };
+        h._eng.Build();
+        h._air = new Surround(h._rate, 1.5f, 0.3f);
         src.clip = AudioClip.Create("hum_silence", 1024, 1, h._rate, false);   // sessiz dongu: filtre zinciri calissin
         src.Play();
         return h;
@@ -961,21 +897,18 @@ public sealed class FlHum : MonoBehaviour
 
     private void OnAudioFilterRead(float[] data, int channels)
     {
-        float target = _load, g = _gain;
-        float a = 1f - Mathf.Exp(-6.2831853f * 160f / _rate);
-        for (int i = 0; i < data.Length; i += channels)
+        PulseEngine e = _eng;
+        if (e == null || channels < 1) return;
+        float target = _load, g = _gain * 0.8f;
+        for (int i = 0, n = 0; i < data.Length; i += channels, n++)
         {
             _cur += (target - _cur) * 0.0004f;
-            float f = _base * (1f + 1.6f * _cur);
-            _ph += f / _rate;
-            if (_ph > 1000.0) _ph -= 1000.0;
-            float p = (float)(_ph % 1.0) * 6.2831853f;
-            _rng ^= _rng << 13; _rng ^= _rng >> 17; _rng ^= _rng << 5;
-            float nz = (_rng & 0xFFFF) / 32768f - 1f;
-            _lp += (nz - _lp) * a;
-            float s = Mathf.Sin(p) * 0.55f + Mathf.Sin(p * 2f) * 0.25f + Mathf.Sin(p * 3f + 0.4f) * 0.12f + _lp * 1.6f;
-            s *= g * (0.75f + 0.5f * _cur);
-            for (int c = 0; c < channels; c++) data[i + c] += s;
+            float ld = 0.2f + 0.8f * _cur;
+            if ((n & 31) == 0) e.Shape(_base * (1f + 1.6f * _cur) * 20f, ld);        // 6 silindir: turda 3 atesleme
+            e.Tick(ld, 0f, out float l, out float r);
+            _air.Tick(ref l, ref r);
+            if (channels == 1) data[i] += (l + r) * 0.5f * g;
+            else { data[i] += l * g; data[i + 1] += r * g; }
         }
     }
 }

@@ -25,6 +25,20 @@ public sealed class WorldSwitcher : MonoBehaviour
     private Sprite _carBackground;
     private Sprite _carDrive, _carGarage;
     private bool _busy;
+    private SignText _runSign, _garageSign, _leftSign, _rightSign;     // dugme resimlerinin ustundeki yazilar
+
+    /// <summary>START, MAP ve dunya dugmelerinin yazilari (resimlerde yazi yok; dile gore oyun yazar).</summary>
+    private void AddSigns()
+    {
+        Rect top = new Rect(0.07f, 0.68f, 0.86f, 0.25f), foot = new Rect(-0.12f, -0.03f, 1.24f, 0.23f);
+        Transform start = MenuLayout.FindDeep(transform.root, MenuLayout.StartButtonName), map = MenuLayout.FindDeep(transform.root, MenuLayout.MapButtonName);
+        if (start != null) SignText.Add(start, "START", new Rect(0.08f, 0.2f, 0.84f, 0.7f), ((RectTransform)start).rect.height * 0.52f);
+        if (map != null) SignText.Add(map, "MAP", top, 19f);
+        if (driveButton != null) _runSign = SignText.Add(driveButton.transform, "DRIVE", top, 19f);
+        if (garageButton != null) _garageSign = SignText.Add(garageButton.transform, "GARAGE", top, 19f);
+        if (leftArrow != null) _leftSign = SignText.Add(leftArrow.transform, "< HARBOR", foot, 14f);
+        if (rightArrow != null) _rightSign = SignText.Add(rightArrow.transform, "AIRPORT >", foot, 14f);
+    }
 
     public void Setup(Button left, Button right, Image leftIc, Image rightIc, RectTransform rib, TMP_Text ribText, Image drive, Image garage)
     {
@@ -91,12 +105,16 @@ public sealed class WorldSwitcher : MonoBehaviour
         }
         Transform lg = MenuLayout.FindDeep(transform.root, MenuLayout.LogoName);
         _logo = lg != null ? lg.GetComponent<Image>() : null;
+        // kenardaki dunya dugmeleri ekran kenarina yapismasin
+        if (leftArrow != null) ((RectTransform)leftArrow.transform).anchoredPosition += new Vector2(6f, 0f);
+        if (rightArrow != null) ((RectTransform)rightArrow.transform).anchoredPosition -= new Vector2(6f, 0f);
         _carLogo = _logo != null ? _logo.sprite : null;
         Transform bg = MenuLayout.FindDeep(transform.root, "Background");
         _background = bg != null ? bg.GetComponent<Image>() : null;
         _carBackground = _background != null ? _background.sprite : null;
         _carDrive = driveButton != null ? driveButton.sprite : null;
         _carGarage = garageButton != null ? garageButton.sprite : null;
+        AddSigns();
         Apply(WorldState.Current, false);
     }
 
@@ -153,6 +171,11 @@ public sealed class WorldSwitcher : MonoBehaviour
             Sprite s = w == GameWorld.Car ? _carGarage : Resources.Load<Sprite>("Worlds/UI/btn_garage_" + WorldState.Prefix(w));
             if (s != null) garageButton.sprite = s;
         }
+
+        if (_runSign != null) _runSign.Set(w == GameWorld.Plane ? "FLY" : w == GameWorld.Ship ? "SAIL" : "DRIVE");
+        if (_garageSign != null) _garageSign.Set(w == GameWorld.Plane ? "HANGAR" : w == GameWorld.Ship ? "MARINA" : "GARAGE");
+        if (_leftSign != null) _leftSign.Set(w == GameWorld.Plane ? "< CITY" : "< HARBOR");
+        if (_rightSign != null) _rightSign.Set(w == GameWorld.Ship ? "CITY >" : "AIRPORT >");
 
         // logo
         if (_logo != null)

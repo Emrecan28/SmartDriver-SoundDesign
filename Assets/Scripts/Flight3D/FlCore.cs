@@ -226,15 +226,35 @@ public sealed class FlMeshBuilder
 /// <summary>Garaj ucaklarinin disa aktarilmis 3D modeli (gzip'li "SDM2" bicimi).</summary>
 public sealed class FlModel
 {
-    public Mesh Mesh;
+    /// <summary>Tek parca model (yeni bicimde ilk istendiginde kurulur).</summary>
+    public Mesh Mesh { get { if (_mesh == null && _raw != null) _mesh = FlSdm3.Merged(_raw, _path); return _mesh; } }
     public Vector4 TopRect, SideRect;
     public Texture2D TopDecal, SideDecal;
+    /// <summary>Ucak olculeri (yalniz yeni bicimli ucaklarda).</summary>
+    public FlPlaneSpec Spec;
+    private Mesh _mesh;
+    private byte[] _raw;
+    private string _path;
+
+    /// <summary>Hareketli parcalarina ayrilmis yeni kopya (cagiran yok eder: FlPlaneRig.Dispose).</summary>
+    public List<FlPart> Parts() => FlSdm3.Parts(_raw, _path);
+
+    /// <summary>Bellekten at (hangarda gezerken onceki ucak).</summary>
+    public static void Evict(string resPath)
+    {
+        if (!Cache.TryGetValue(resPath, out FlModel m)) return;
+        Cache.Remove(resPath);
+        if (m._mesh != null) Object.Destroy(m._mesh);
+        if (m._raw == null) return;
+        if (m.TopDecal != null) Object.Destroy(m.TopDecal);
+        if (m.SideDecal != null) Object.Destroy(m.SideDecal);
+    }
 
     private static readonly Dictionary<string, FlModel> Cache = new Dictionary<string, FlModel>();
 
     public static FlModel Load(string resPath, bool withDecals)
     {
-        if (Cache.TryGetValue(resPath, out FlModel cached) && cached.Mesh != null) return cached;
+        if (Cache.TryGetValue(resPath, out FlModel cached) && (cached._raw != null || cached._mesh != null)) return cached;
         TextAsset ta = Resources.Load<TextAsset>(resPath);
         if (ta == null) { Debug.LogWarning("[Flight3D] Model bulunamadi: " + resPath); return null; }
         FlModel model = new FlModel();
@@ -248,7 +268,9 @@ public sealed class FlModel
                 gz.CopyTo(dst);
                 raw = dst.ToArray();
             }
-            model.Mesh = Decode(raw, resPath, out model.TopRect, out model.SideRect);
+            model._path = resPath;
+            if (FlSdm3.Is(raw)) { model._raw = raw; FlSdm3.Info(raw, model); withDecals = false; }
+            else model._mesh = Decode(raw, resPath, out model.TopRect, out model.SideRect);
         }
         catch (System.Exception e)
         {
@@ -272,7 +294,8 @@ public sealed class FlModel
         using (BinaryReader br = new BinaryReader(new MemoryStream(raw)))
         {
             byte[] magic = br.ReadBytes(4);
-            if (magic.Length != 4 || magic[0] != 'S' || magic[1] != 'D' || magic[2] != 'M' || magic[3] != '2')
+            bool packed = magic.Length == 4 && magic[3] == '5';          // SDM5: ayni model, farklari yazilmis (Tools/Pack/repack.pl)
+            if (magic.Length != 4 || magic[0] != 'S' || magic[1] != 'D' || magic[2] != 'M' || (magic[3] != '2' && !packed))
                 throw new IOException("bad magic");
             int nm = br.ReadInt32();
             Color32[] mcol = new Color32[nm];
@@ -296,11 +319,31 @@ public sealed class FlModel
             Color32[] col = new Color32[nv];
             Vector4[] uv = new Vector4[nv];
             const float inv = 1f / 65535f;
+            int at = (int)br.BaseStream.Position, qx = 0, qy = 0, qz = 0;
+            sbyte qa = 0, qb = 0, qc = 0;
+            int Delta(int plane, int i) { int d = raw[at + plane * nv + i] | raw[at + (plane + 1) * nv + i] << 8; return (d & 1) == 0 ? d >> 1 : -(d >> 1) - 1; }
             for (int i = 0; i < nv; i++)
             {
-                ushort x = br.ReadUInt16(), y = br.ReadUInt16(), z = br.ReadUInt16();
-                sbyte nx = br.ReadSByte(), ny = br.ReadSByte(), nz = br.ReadSByte();
-                byte m = br.ReadByte();
+                int x, y, z;
+                sbyte nx, ny, nz;
+                byte m;
+                if (packed)
+                {
+                    qx += Delta(0, i); qy += Delta(2, i); qz += Delta(4, i);
+                    x = qx << 2; y = qy << 2; z = qz << 2;
+                    unchecked
+                    {
+                        qa += (sbyte)raw[at + 6 * nv + i]; qb += (sbyte)raw[at + 7 * nv + i]; qc += (sbyte)raw[at + 8 * nv + i];
+                    }
+                    nx = qa; ny = qb; nz = qc;
+                    m = raw[at + 9 * nv + i];
+                }
+                else
+                {
+                    x = br.ReadUInt16(); y = br.ReadUInt16(); z = br.ReadUInt16();
+                    nx = br.ReadSByte(); ny = br.ReadSByte(); nz = br.ReadSByte();
+                    m = br.ReadByte();
+                }
                 pos[i] = new Vector3(bmin.x + x * inv * ext.x, bmin.y + y * inv * ext.y, bmin.z + z * inv * ext.z);
                 nrm[i] = new Vector3(nx, ny, nz).normalized;
                 if (m >= nm) m = 0;
@@ -308,7 +351,16 @@ public sealed class FlModel
                 uv[i] = mvec[m];
             }
             int[] tri = new int[ni];
-            if (nv <= 65535) { for (int i = 0; i < ni; i++) tri[i] = br.ReadUInt16(); }
+            if (packed)
+            {
+                int o = at + 10 * nv, seen = 0;
+                for (int i = 0; i < ni; i++)
+                {
+                    int d = raw[o + i] | raw[o + ni + i] << 8;
+                    tri[i] = d == 0 ? seen++ : seen - d;
+                }
+            }
+            else if (nv <= 65535) { for (int i = 0; i < ni; i++) tri[i] = br.ReadUInt16(); }
             else { for (int i = 0; i < ni; i++) tri[i] = (int)br.ReadUInt32(); }
 
             Mesh mesh = new Mesh { name = name };
@@ -357,6 +409,8 @@ public static class FlEnv
         return s;
     }
 
+    public static readonly int StudioId = Shader.PropertyToID("_FlStudio");
+
     public static void Apply(TimeOfDay tod)
     {
         Color sun, zen, hor, gnd, fog;
@@ -393,6 +447,7 @@ public static class FlEnv
         }
         SkyHorizon = hor;
         Fog = fog;
+        Shader.SetGlobalVector(StudioId, Vector4.zero);            // parlak boya yansimasi: araba sahneleri kendisi acar
         Shader.SetGlobalVector(SunDirId, SunDir);
         Shader.SetGlobalVector(SunColId, sun);
         Shader.SetGlobalVector(SkyColId, zen);
@@ -551,6 +606,7 @@ public static class FlEnv
 
     public static void ReleaseMaterials()
     {
+        if (FlRender.InUse) return;      // yeni acilan 3D sahne ayni malzemeleri kullaniyor (eski sahne sonradan kapanir)
         if (_lit != null) Object.Destroy(_lit);
         if (_litBack != null) Object.Destroy(_litBack);
         if (_overlay != null) Object.Destroy(_overlay);
@@ -596,6 +652,7 @@ public static class FlRender
     /// <summary>Ucus kamerasini ayarlar; kamera olusturulduktan hemen sonra, dunya kurulmadan once cagrilir.</summary>
     public static void SetupCamera(Camera cam)
     {
+        _users++;            // her kamera bir kullanici; Release ile duser (eski sahne yenisinden sonra kapanabilir)
         HighQuality = false;
         UniversalAdditionalCameraData data = cam.GetUniversalAdditionalCameraData();
         int idx = RendererIndex;
@@ -677,10 +734,8 @@ public static class FlRender
         WhiteBalance wb = prof.Add<WhiteBalance>(true);
         wb.temperature.Override(tod == FlEnv.TimeOfDay.Day ? 4f : 12f);
         v.sharedProfile = prof;
-        _profile = prof;
+        vg.AddComponent<FlProfileOwner>().Profile = prof;
     }
-
-    private static VolumeProfile _profile;
 
     /// <summary>
     /// URP surumune gore setter'i olmayabilen ayarlar icin guvenli atama (ozellik ya da m_ alani, enum donusumu ile).
@@ -715,12 +770,26 @@ public static class FlRender
         return v;
     }
 
+    /// <summary>Her SetupScene icin bir kez cagrilir. Tekrar oynada yeni oyun eskisi silinmeden kurulur; eskisinin
+    /// kapanisi yenisinin goruntu efektlerini silmesin diye sayilir, profil kendi sahne nesnesiyle birlikte silinir.</summary>
     public static void Release()
     {
-        if (_profile != null) Object.Destroy(_profile);
-        _profile = null;
-        HighQuality = false;
+        if (_users > 0) _users--;
+        if (_users == 0) HighQuality = false;
     }
+
+    private static int _users;
+    public static bool InUse => _users > 0;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetUsers() => _users = 0;
+}
+
+/// <summary>Kodla uretilen efekt profilini kendi sahne nesnesiyle birlikte siler.</summary>
+public sealed class FlProfileOwner : MonoBehaviour
+{
+    public VolumeProfile Profile;
+    private void OnDestroy() { if (Profile != null) Destroy(Profile); }
 }
 
 /// <summary>Kodla uretilen, tekrarlanabilir (seamless) ve mipmapli dokular: zemin detayi, su dalgasi, bulut pufu.</summary>

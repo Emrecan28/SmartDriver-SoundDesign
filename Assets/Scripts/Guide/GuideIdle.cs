@@ -119,10 +119,10 @@ public static class GuideFun
 
     private static IEnumerator HonkRoutine()
     {
-        CareerKit.PlayClip("Driver/Audio/beep", 0.45f, 0.75f);
+        Sfx.Clip(Sfx.BeepClip, 0.45f, 0.75f);
         float t = Time.unscaledTime + 0.18f;
         while (Time.unscaledTime < t) yield return null;
-        CareerKit.PlayClip("Driver/Audio/beep", 0.45f, 0.75f);
+        Sfx.Clip(Sfx.BeepClip, 0.45f, 0.75f);
     }
 
     /// <summary>Hedefin ustunden yukselen "Z z z" harfleri.</summary>

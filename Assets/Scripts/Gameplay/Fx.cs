@@ -165,7 +165,10 @@ public static class Fx
         g.blocksRaycasts = false;
 
         // sol ustteki level hapi ile ayni mavi stil
-        Image ribbon = UIKit.NewImage("Ribbon", go.transform, UIKit.GetSprite("ui_btn_blue"), Color.white);
+        LevelTier.Kind tier = LevelTier.For(level);
+        bool rescue = LevelTier.IsRescue(level);
+        string sprite = tier == LevelTier.Kind.SuperHard ? "ui_btn_red" : tier == LevelTier.Kind.Hard ? "ui_btn_yellow" : "ui_btn_blue";
+        Image ribbon = UIKit.NewImage("Ribbon", go.transform, UIKit.GetSprite(sprite), Color.white);
         UIKit.Place(ribbon.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(220f, 62f), new Vector2(0f, 60f));
         UIKit.SetSliced(ribbon, 62f);
         TMP_Text t = UIKit.NewText("Text", ribbon.rectTransform, "LEVEL " + level, 28f, Color.white, TextAlignmentOptions.Center, true);
@@ -177,8 +180,22 @@ public static class Fx
         TMP_Text moves = UIKit.NewText("Moves", r, movesLine, 17f, Color.white, TextAlignmentOptions.Center, true);
         UIKit.Place(moves.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(220f, 26f), new Vector2(0f, -4f));
 
+        // zor bolum / ambulans gorevi: ust etiket + ses
+        if (tier != LevelTier.Kind.Normal || rescue)
+        {
+            Image tag = UIKit.NewImage("Tag", r, UIKit.GetSprite("ui_round"), rescue ? LevelTier.RescueColor : LevelTier.TierColor(tier));
+            tag.type = Image.Type.Sliced;
+            tag.pixelsPerUnitMultiplier = 2f;
+            UIKit.Place(tag.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 0f), new Vector2(210f, 28f), new Vector2(0f, 4f));
+            string label = rescue ? "AMBULANCE RESCUE!" : LevelTier.Label(tier) + (tier == LevelTier.Kind.SuperHard ? "  x2 REWARD" : "  x1.5 REWARD");
+            TMP_Text tt = UIKit.NewText("Text", tag.rectTransform, label, 14f, Color.white, TextAlignmentOptions.Center, true);
+            UIKit.Stretch(tt.rectTransform);
+            if (rescue) Sfx.Siren(); else Sfx.ToughIntro();
+            if (tier == LevelTier.Kind.SuperHard) Shake(0.12f, 0.35f);
+        }
+
         float time = 0f;
-        const float dur = 1.5f;
+        float dur = tier != LevelTier.Kind.Normal || rescue ? 2.2f : 1.5f;
         while (time < dur)
         {
             time += Time.unscaledDeltaTime;

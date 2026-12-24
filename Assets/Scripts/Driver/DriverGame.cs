@@ -303,6 +303,7 @@ public sealed class DriverGame : MonoBehaviour
         _lastRowY = 0f;
 
         _audio = gameObject.AddComponent<DriverAudio>();
+        _audio.Follow(_player);
         _v3 = Driver3D.TryCreate(transform, _cam, theme, _player, _playerSr, _car.Id);
 
         BuildHud();
@@ -361,6 +362,12 @@ public sealed class DriverGame : MonoBehaviour
         const float cw = 134f, gap = 12f;
         float x = (cw + gap) * 0.5f, y = _panel.Y;
         int done = DriveModes.MissionsDone;
+        if (TaxiGame.Supported())
+        {
+            const float th = 104f;
+            ModeCard(v, 0f, y, cw * 2f + gap, "Driver/UI/mode_taxi", "TAXI", "Pick up passengers, beat the clock", DriveModes.Mode.OneWay, TaxiGame.Launch, th);
+            y += th + gap;
+        }
         ModeCard(v, -x, y, cw, "Driver/UI/mode_oneway", "ONE-WAY", "Endless highway", DriveModes.Mode.OneWay, null);
         ModeCard(v, x, y, cw, "Driver/UI/mode_twoway", "TWO-WAY", "Oncoming traffic", DriveModes.Mode.TwoWay, null);
         y += cw + gap;
@@ -405,12 +412,12 @@ public sealed class DriverGame : MonoBehaviour
     }
 
     /// <summary>Mod karti: resim + altta baslik ve kisa aciklama (rekor varsa rekor).</summary>
-    private void ModeCard(RectTransform v, float x, float y, float size, string sprite, string title, string sub, DriveModes.Mode mode, System.Action custom)
+    private void ModeCard(RectTransform v, float x, float y, float size, string sprite, string title, string sub, DriveModes.Mode mode, System.Action custom, float height = 0f)
     {
         Sprite sp = Resources.Load<Sprite>(sprite);
         Image img = UIKit.NewImage("Mode_" + title, v, sp != null ? sp : UIKit.GetSprite("ui_round"), sp != null ? Color.white : new Color(0.12f, 0.16f, 0.26f, 1f), true);
         if (sp == null) { img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 2.5f; }
-        UIKit.Place(img.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(size, size), new Vector2(x, -y));
+        UIKit.Place(img.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(size, height > 0f ? height : size), new Vector2(x, -y));
         Button b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
         b.transition = Selectable.Transition.None;
@@ -420,10 +427,19 @@ public sealed class DriverGame : MonoBehaviour
             UIKit.PlayClick();
             if (custom != null) custom(); else ChooseMode(mode, 0);
         });
+        // yazi resimde kaybolmasin: altta koyu serit
+        Image band = UIKit.NewImage("Band", img.rectTransform, UIKit.GetSprite("ui_round"), new Color(0.04f, 0.06f, 0.12f, 0.78f));
+        band.type = Image.Type.Sliced;
+        band.pixelsPerUnitMultiplier = 2.4f;
+        band.rectTransform.anchorMin = Vector2.zero;
+        band.rectTransform.anchorMax = new Vector2(height > 0f ? 0.6f : 1f, 0f);      // genis kartta resmin sagi acik kalir
+        band.rectTransform.pivot = new Vector2(0.5f, 0f);
+        band.rectTransform.offsetMin = new Vector2(3f, 3f);
+        band.rectTransform.offsetMax = new Vector2(-3f, 42f);
         TMP_Text t = UIKit.NewText("Title", img.rectTransform, title, 15f, Color.white, TextAlignmentOptions.BottomLeft, true);
         UIKit.Stretch(t.rectTransform);
         t.rectTransform.offsetMin = new Vector2(10f, 21f);
-        t.rectTransform.offsetMax = new Vector2(-8f, -8f);
+        t.rectTransform.offsetMax = new Vector2(height > 0f ? -size * 0.4f - 4f : -8f, -8f);
         t.enableAutoSizing = true;
         t.fontSizeMin = 9f;
         t.fontSizeMax = 15f;
@@ -434,7 +450,7 @@ public sealed class DriverGame : MonoBehaviour
             best > 0 ? (Color)new Color32(255, 205, 60, 255) : new Color(1f, 1f, 1f, 0.88f), TextAlignmentOptions.BottomLeft, true);
         UIKit.Stretch(s.rectTransform);
         s.rectTransform.offsetMin = new Vector2(10f, 8f);
-        s.rectTransform.offsetMax = new Vector2(-8f, -8f);
+        s.rectTransform.offsetMax = new Vector2(height > 0f ? -size * 0.4f - 4f : -8f, -8f);
         s.enableAutoSizing = true;
         s.fontSizeMin = 6.5f;
         s.fontSizeMax = 9f;
@@ -504,7 +520,8 @@ public sealed class DriverGame : MonoBehaviour
             t += Time.unscaledDeltaTime;
             yield return null;
         }
-        if (FindFirstObjectByType<AudioListener>() == null) _cam.gameObject.AddComponent<AudioListener>();
+        // the 3D car sounds need the listener on the driving camera, not on the spare one of the music player
+        if (_cam.GetComponent<AudioListener>() == null) _cam.gameObject.AddComponent<AudioListener>();
         if (EventSystem.current == null)
         {
             GameObject es = new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
@@ -1283,12 +1300,12 @@ public sealed class DriverGame : MonoBehaviour
             {
                 t.Passed = true;
                 float gapX = Mathf.Abs(d.x) - (_playerHalfW + t.HalfW);
-                if (gapX < CloseGap && Kmh >= ClosePassKmh && Time.time >= _ghostUntil) ClosePass(p, t.Speed < 0f);
+                if (gapX < CloseGap && Kmh >= ClosePassKmh && Time.time >= _ghostUntil) ClosePass(p, t.Speed < 0f, Mathf.Sign(d.x));
             }
         }
     }
 
-    private void ClosePass(Vector3 p, bool oncoming)
+    private void ClosePass(Vector3 p, bool oncoming, float side)
     {
         _closePasses++;
         _combo = Time.time - _lastClose < ComboWindow ? _combo + 1 : 1;
@@ -1298,7 +1315,7 @@ public sealed class DriverGame : MonoBehaviour
         int pts = (oncoming ? 60 : 40) * mult;
         _points += pts;
         if (_mode == DriveModes.Mode.TimeTrial) _timeLeft += 0.2f;
-        if (_audio != null) _audio.NearMiss();
+        if (_audio != null) _audio.NearMiss(side);
         string txt = (_combo > 1 ? "CLOSE PASS x" + _combo : "CLOSE PASS") + "  +" + pts;
         Popup(p + new Vector3(0f, 0.9f, 0f), txt, oncoming ? new Color32(255, 196, 90, 255) : new Color32(120, 220, 255, 255), _combo > 1 ? 18f : 16f);
         if (_combo > 1 && _comboText != null)
@@ -1709,8 +1726,16 @@ public sealed class DriverGame : MonoBehaviour
         if (_audio != null) _audio.StopAll();
         GuideIdle.End();
         Guide.Hide();
+        MonetizationConfig cfg = AdManager.Config;
+        if (!_revived && cfg != null && _runTime >= cfg.reviveMinRunSec &&
+            RewardedAdController.ShowOfferPanel(AdPlacements.Revive, "TIME'S UP!",
+                "Watch a short ad for <color=#FFD246>+" + ReviveSeconds + " SECONDS</color>", "+" + ReviveSeconds + " SEC", 900,
+                () => { _timeLeft = ReviveSeconds; Revive(); }, FinishGameOver))
+            return;
         FinishGameOver();
     }
+
+    private const int ReviveSeconds = 15;       // sure bitince reklamla kazanilan ek sure
 
     private void CheckMission()
     {
@@ -1834,9 +1859,7 @@ public sealed class DriverGame : MonoBehaviour
         _panel.Closed = () => _panel = null;
         RectTransform v = _panel.NewView("Main");
         _panel.Y = KitPanel.TopPad + 6f;
-        _panel.AddButton(v, "ui_btn_green", "RESUME", 230f, 0f, Resume, "ui_g_play", 50f, 20f);
-        _panel.AddButton(v, "ui_btn_yellow", "RESTART", 230f, 0f, Restart, "ui_g_restart", 44f, 17f);
-        _panel.AddButton(v, "ui_btn_red", "MAIN MENU", 230f, 0f, ExitToMenu, "ui_g_home", 44f, 17f);
+        PauseKit.AddButtons(_panel, v, Resume, Restart, () => SettingsPanel.Show(true), ExitToMenu, PauseKit.GoCareer);
         _panel.SetHeight(_panel.Y + 14f);
     }
 
@@ -1966,13 +1989,15 @@ public sealed class DriverGame : MonoBehaviour
         // Traffic Rider gibi: mesafe + yakin gecis + karsi serit + toplanan coin; cift yon daha cok kazandirir
         int earned = _coins + Meters / 350 + _closePasses + Mathf.FloorToInt(_oppMeters / 150f);
         if (_twoWay) earned = Mathf.RoundToInt(earned * 1.5f);
+        int raw = earned;
+        earned = Economy.Arcade(raw);
         int reward = 0;
         if (missionRun && _missionDone && _missionIdx == DriveModes.MissionsDone)
         {
             reward = _mission.Reward;
             DriveModes.MissionsDone = _missionIdx + 1;
         }
-        Wallet.Add(earned + reward);
+        Wallet.Add(earned + reward, "drive");
         PlayerPrefs.Save();
         AdManager.LevelComplete("driver_" + _mode.ToString().ToLowerInvariant(), Mathf.Max(0, _missionIdx), 0, earned + reward);
 
@@ -2025,6 +2050,7 @@ public sealed class DriverGame : MonoBehaviour
         TMP_Text ct = UIKit.NewText("Text", row, detail, 17f, Color.white, TextAlignmentOptions.Center, true);
         UIKit.Stretch(ct.rectTransform);
         ct.rectTransform.offsetMin = new Vector2(30f, 0f);
+        Economy.AddCutNote(_panel, v, raw, earned);
 
         _panel.Y += 4f;
         RewardedAdController.AddDoubleCoinsButton(_panel, v, earned, null,

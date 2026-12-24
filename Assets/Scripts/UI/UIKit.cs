@@ -188,10 +188,19 @@ public static class UIKit
         TextMeshProUGUI t = NewText("Text", img.rectTransform, label, fontSize, Color.white, TextAlignmentOptions.Center, true);
         Stretch(t.rectTransform);
         // uzun (or. Turkce) yazi butondan tasmasin: sigmazsa kuculur
-        t.margin = new Vector4(size.y * 0.22f, 0f, size.y * 0.22f, 0f);
+        t.margin = new Vector4(size.y * 0.3f, 0f, size.y * 0.3f, size.y * 0.09f);     // yuz, alttaki kalin kenardan yukarida
         t.enableAutoSizing = true;
         t.fontSizeMax = fontSize;
         t.fontSizeMin = Mathf.Max(7f, fontSize * 0.55f);
+
+        if (Rims.TryGetValue(sprite, out Color32 rim))
+        {
+            t.outlineColor = rim;
+            t.outlineWidth = 0.4f;
+            t.fontMaterial.SetFloat(ShaderUtilities.ID_FaceDilate, 0.34f);      // kenar disa dogru kalinlasir, harf incelmez
+            t.extraPadding = true;
+            t.UpdateMeshPadding();
+        }
 
         if (!string.IsNullOrEmpty(icon))
         {
@@ -199,14 +208,24 @@ public static class UIKit
             float s = size.y * 0.58f;
             float ix = size.y * 0.24f;
             Image ic = NewIcon("Icon", img.rectTransform, icon, s);
-            Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(s, s), new Vector2(ix, 1f));
+            Place(ic.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(s, s), new Vector2(ix, size.y * 0.045f));
             float left = ix + s + size.y * 0.1f;
-            t.margin = new Vector4(0f, 0f, Mathf.Max(size.y * 0.22f, left * 0.45f), 0f);
+            t.margin = new Vector4(0f, 0f, Mathf.Max(size.y * 0.3f, left * 0.45f), size.y * 0.09f);
             t.rectTransform.offsetMin = new Vector2(left, 0f);
         }
 
         return Wire(img, onClick, clickSound);
     }
+
+    /// <summary>Dugme yazisinin kenari dugmenin kendi renginin koyusu: beyaz yazi (en cok da sarida) net okunur.</summary>
+    private static readonly System.Collections.Generic.Dictionary<string, Color32> Rims = new System.Collections.Generic.Dictionary<string, Color32>
+    {
+        { "ui_btn_yellow", new Color32(150, 74, 0, 255) }, { "ui_btn_green", new Color32(18, 92, 26, 255) },
+        { "ui_btn_blue", new Color32(14, 62, 150, 255) }, { "ui_btn_red", new Color32(140, 18, 30, 255) },
+        { "ui_btn_purple", new Color32(80, 24, 132, 255) }
+    };
+
+    private const float MinTouch = 48f;
 
     /// <summary>Tek gorselden olusan (or. turuncu pause, geri) kare buton.</summary>
     public static Button IconButton(Transform parent, string sprite, float size, UnityAction onClick, bool clickSound = true)
@@ -221,6 +240,10 @@ public static class UIKit
     {
         Button b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
+        // kucuk gorunen dugmenin dokunma alani parmak boyunda (komsusuna binmesin diye her yandan en cok 6)
+        Vector2 s = img.rectTransform.sizeDelta;
+        float px = Mathf.Clamp((MinTouch - s.x) * 0.5f, 0f, 6f), py = Mathf.Clamp((MinTouch - s.y) * 0.5f, 0f, 6f);
+        img.raycastPadding = new Vector4(-px, -py, -px, -py);
         img.gameObject.AddComponent<KitPress>().HandlesClickSound = true;
         b.onClick.AddListener(() =>
         {

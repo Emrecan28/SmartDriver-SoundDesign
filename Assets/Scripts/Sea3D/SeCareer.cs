@@ -122,7 +122,7 @@ public sealed partial class SeGame
         {
             case Kind.Rescue: station = "COAST GUARD"; return "All stations: three people in the water off the west point. Nearest vessel, please assist.";
             case Kind.Yacht: return "Savarona, welcome home. Berth on the main quay, north of the ferry.";
-            case Kind.Container: station = "CRANE OPERATOR"; return "Six boxes for Ocean Titan. Tap DROP when the box is over the green slot.";
+            case Kind.Container: station = "CRANE OPERATOR"; return "Six boxes for Marmara Trader. Tap DROP when the box is over the green slot.";
             case Kind.Ferry: station = "DECKHAND"; return "Trucks go on the sides, captain. Keep her level.";
             case Kind.Tow: return "Harbor Tug, a sailboat lost her engine outside the breakwater. Can you bring her in?";
             case Kind.Charter: station = "MARINA"; return "Your guests are on their way down the pontoon.";
@@ -141,7 +141,7 @@ public sealed partial class SeGame
             case Kind.Yacht:
                 _stage = 1;
                 if (_quayMark != null) _quayMark.gameObject.SetActive(true);
-                _hud.Big("BERTH", "Come alongside the quay in the green box - use the bow thruster", FlUiKit.Green, 2.8f);
+                _hud.Big("BERTH", "Come alongside the quay in the green box, use the bow thruster", FlUiKit.Green, 2.8f);
                 return true;
             case Kind.Container:
             case Kind.Ferry:
@@ -304,10 +304,10 @@ public sealed partial class SeGame
         else
         {
             _berthHold = 0f;
-            if (dist > 120f) _phaseText = "Head for the green box  -  " + Mathf.RoundToInt(dist) + " m";
-            else if (ang >= 20f) _phaseText = "Line up with the box  (" + Mathf.RoundToInt(ang) + " deg) - steer at low speed";
-            else if (!inside) _phaseText = "Ease into the box - dead slow";
-            else _phaseText = "Stop the ship  (" + kn.ToString("0.0") + " kn) - pull the throttle back";
+            if (dist > 120f) _phaseText = "Head for the green box  •  " + Mathf.RoundToInt(dist) + " m";
+            else if (ang >= 20f) _phaseText = "Line up with the box  (" + Mathf.RoundToInt(ang) + " deg), steer at low speed";
+            else if (!inside) _phaseText = "Ease into the box, dead slow";
+            else _phaseText = "Stop the ship  (" + kn.ToString("0.0") + " kn), pull the throttle back";
         }
         return false;
     }
@@ -366,7 +366,7 @@ public sealed partial class SeGame
         _saved = new bool[_swimmers.Count];
         _tapOn = new bool[_swimmers.Count];
         _par = Vector3.Distance(_m.Start, wreckPos) / (_boat.Spec.MaxKn / SeBoat.Kn * 0.6f) * 2f + 90f;
-        _phaseText = "Find the swimmers - follow the marker";
+        _phaseText = "Find the swimmers, follow the marker";
     }
 
     private void TickRescue(float dt)
@@ -408,11 +408,11 @@ public sealed partial class SeGame
             _markerTarget = near.position + Vector3.up * 2f;
             _markerLabel = Mathf.RoundToInt(nd) + " m";
         }
-        if (_pulling) _phaseText = "Pulling the swimmer in - hold the boat steady";
+        if (_pulling) _phaseText = "Pulling the swimmer in, hold the boat steady";
         else if (anyInRange) _phaseText = "Tap THROW RING!";
         else if (nd < 70f && Kn >= 4f) _phaseText = "Slow down below 4 kn to throw the ring";
-        else _phaseText = "Swimmers in the water: " + (_swimmers.Count - _rescued) + "  -  follow the marker";
-        if (_missionT > 300f) Fail("TOO LATE", "The swimmers got too cold. Head straight to the marker and slow down near them.");
+        else _phaseText = "Swimmers in the water: " + (_swimmers.Count - _rescued) + "  •  follow the marker";
+        if (_missionT > 300f) Fail("TOO LATE", "The swimmers got too cold. Head straight to the marker and slow down near them.", () => _missionT -= 60f, "+60 SECONDS");
     }
 
     private IEnumerator RingRoutine(int i)
@@ -501,7 +501,7 @@ public sealed partial class SeGame
                 }
                 break;
             case 2:
-                _phaseText = "Prepare the yacht  " + _prepDone + " / 5  -  tap the glowing points";
+                _phaseText = "Prepare the yacht  " + _prepDone + " / 5  •  tap the glowing points";
                 _markerTarget = null;
                 if (_prepDone >= 5) StartGuests();
                 break;
@@ -844,9 +844,9 @@ public sealed partial class SeGame
             _gateIdx = 0;
             RefreshGates();
             if (_audio != null) _audio.Horn(1.4f);
-            Radio("PORT CONTROL", "Ocean Titan, clear to leave. Slow in the basin, she takes a while to stop.", Color.white);
+            Radio("PORT CONTROL", "Marmara Trader, clear to leave. Slow in the basin, she takes a while to stop.", Color.white);
         });
-        _phaseText = showButton ? "Tap CAST OFF to leave the quay" : "Storm coming - tap CAST OFF";
+        _phaseText = showButton ? "Tap CAST OFF to leave the quay" : "Storm coming, tap CAST OFF";
         _markerTarget = null;
     }
 
@@ -952,7 +952,7 @@ public sealed partial class SeGame
         _taps.Clear();
         _stage = 1;
         float heel = Mathf.Abs(Heel());
-        _hud.Big("ALL VEHICLES ON BOARD", heel < 1f ? "Perfectly balanced!" : "List " + heel.ToString("0.0") + "° - she will lean a little", heel < 1f ? FlUiKit.Green : FlUiKit.Amber, 2.8f);
+        _hud.Big("ALL VEHICLES ON BOARD", heel < 1f ? "Perfectly balanced!" : "List " + heel.ToString("0.0") + "°, she will lean a little", heel < 1f ? FlUiKit.Green : FlUiKit.Amber, 2.8f);
         Action("RAMP UP\nCAST OFF", () =>
         {
             if (_stage != 1) return;
@@ -964,7 +964,7 @@ public sealed partial class SeGame
             _gateIdx = 0;
             RefreshGates();
             if (_audio != null) _audio.Horn(1.6f);
-            Radio("PORT CONTROL", "Strait Star, clear to depart. Paşalimanı pier is expecting you.", Color.white);
+            Radio("PORT CONTROL", "Sultanahmet, clear to depart. Paşalimanı pier is expecting you.", Color.white);
         });
     }
 
@@ -978,7 +978,7 @@ public sealed partial class SeGame
                 float h = Heel();
                 string list = "LIST " + Mathf.Abs(h).ToString("0.0") + "° " + (h > 0.15f ? "STARBOARD" : h < -0.15f ? "PORT" : "LEVEL");
                 string next = c == null ? "" : "   |   NEXT: " + (c.Kind == 0 ? "CAR" : c.Kind == 1 ? "VAN" : "TRUCK") + " " + c.Weight.ToString("0.0") + " t";
-                _phaseText = (_carMoving ? "Driving on board...   " : "Tap a LANE - green keeps her level   ") + list + next;
+                _phaseText = (_carMoving ? "Driving on board...   " : "Tap a LANE, green keeps her level   ") + list + next;
                 _markerTarget = null;
                 break;
             }
@@ -1086,7 +1086,7 @@ public sealed partial class SeGame
                 _taps.Add("PASS TOWLINE", _towed.transform, Vector3.up * 5f, AttachTow, new Color(1f, 0.75f, 0.15f, 0.95f));
             }
             else if (!inRange && _towTap) { _taps.Clear(); _towTap = false; }
-            _phaseText = inRange ? "Tap PASS TOWLINE" : dHook < 70f ? "Back your stern up to its bow - slowly (under 3.5 kn)" : "Head out to the drifting sailboat";
+            _phaseText = inRange ? "Tap PASS TOWLINE" : dHook < 70f ? "Back your stern up to its bow, slowly (under 3.5 kn)" : "Head out to the drifting sailboat";
             return;
         }
         float dDest = Vector3.Distance(_towed.transform.position, _towDest);
@@ -1119,7 +1119,7 @@ public sealed partial class SeGame
             }, new Color(0.3f, 1f, 0.45f, 0.95f));
         }
         else if (!there && _releaseTap) { _taps.Clear(); _releaseTap = false; }
-        _phaseText = there ? "Tap RELEASE LINE" : "Tow it to the yellow circle  -  " + kn.ToString("0.0") + " / 8 kn";
+        _phaseText = there ? "Tap RELEASE LINE" : "Tow it to the yellow circle  •  " + kn.ToString("0.0") + " / 8 kn";
     }
 
     private void AttachTow()

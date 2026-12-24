@@ -21,7 +21,7 @@ public sealed class GameplayTimerAndLevelUI : MonoBehaviour
     private float _outOfMovesTimer;
     private int _totalSeconds;
     private int _starSeconds;          // yildiz esikleri hep tasarim suresine gore (ek sure yildizi kolaylastirmaz)
-    private bool _continued;           // odullu "devam" bu levelde kullanildi mi
+    private int _continues;            // bu denemede kac kez "devam" edildi (fiyat her seferinde artar)
     private bool _stepWasEnabled;
     private bool[] _dpadWasEnabled;
     private int _lastShownSecond = int.MinValue;
@@ -78,6 +78,7 @@ public sealed class GameplayTimerAndLevelUI : MonoBehaviour
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
+        Lives.LeaveAttempt();          // yarida birakildiysa (en az bir hamle yapilmissa) can gider
     }
 
     private void Start()
@@ -89,6 +90,13 @@ public sealed class GameplayTimerAndLevelUI : MonoBehaviour
         _totalSeconds = AdaptiveDifficulty.ScaleRounded(_starSeconds, AdaptiveDifficulty.Puzzle, level, 0.4f, 0.1f, 5);
         _remaining = _totalSeconds;
         AdManager.LevelStart(AdaptiveDifficulty.Puzzle, level);
+        Lives.BeginAttempt(level);
+        if (!Lives.CanPlay(level))
+        {
+            // normalde bolume girmeden sorulur; baska bir yoldan gelindiyse burada durur
+            Time.timeScale = 0f;
+            Lives.Gate(level, () => Time.timeScale = 1f, () => { Time.timeScale = 1f; SceneManager.LoadScene("LevelScenes"); }, 960);
+        }
 
         if (levelText != null) levelText.text = "Level " + level;
         UpdateTimeText(force: true);
@@ -111,7 +119,7 @@ public sealed class GameplayTimerAndLevelUI : MonoBehaviour
             }
         }
 
-        if (Hold) { UpdateTimeText(force: false); return; }
+        if (Hold || GameplayStartSfx.Playing || BoardSpin.Locked) { UpdateTimeText(force: false); return; }
         _remaining -= Time.deltaTime;
         if (_remaining <= 0f)
         {
@@ -158,6 +166,7 @@ public sealed class GameplayTimerAndLevelUI : MonoBehaviour
     public void MarkWon()
     {
         _ended = true;
+        Lives.WinAttempt();
     }
 
     public int GetEarnedStars()
@@ -215,28 +224,34 @@ public sealed class GameplayTimerAndLevelUI : MonoBehaviour
     }
 
     /// <summary>
-    /// Odullu "devam" (bolum basina bir kez, cok kisa denemelerde yok): hamle bittiyse +hamle, sure bittiyse +sure.
-    /// Tahta oldugu gibi kalir. Hayir derse ya da reklam yoksa normal kaybetme paneli acilir.
+    /// "Devam" teklifi (cok kisa denemelerde yok): hamle bittiyse +hamle, sure bittiyse +sure, carptiysa +kalkan.
+    /// Ilk seferde reklamla, her seferinde altinla (tekrarinda pahali). Tahta oldugu gibi kalir.
+    /// Vazgecerse normal kaybetme paneli acilir ve (6. bolumden itibaren) bir can gider.
     /// </summary>
     private bool TryOfferContinue(LoseReason reason)
     {
-        if (_continued || ElapsedSeconds < 15f) return false;
+        bool crash = reason == LoseReason.Crashed;
+        if (!crash && ElapsedSeconds < 15f) return false;
         bool moves = reason == LoseReason.OutOfMoves;
-        if (!moves && reason != LoseReason.Timeout) return false;
+        int level = LevelProgression.GetCurrentLevel();
 
         int extraMoves = moves ? Mathf.Clamp(Mathf.CeilToInt(GameStats.MoveLimit * 0.15f / 5f) * 5, 5, 15) : 0;
-        int extraSec = moves ? 0 : Mathf.Clamp(Mathf.CeilToInt(_starSeconds * 0.2f / 5f) * 5, 20, 60);
-        string body = moves
-            ? "Watch a short ad for +" + extraMoves + " moves\nand keep this board as it is."
-            : "Watch a short ad for +" + extraSec + " seconds\nand keep this board as it is.";
-        return RewardedAdController.ShowOfferPanel(AdPlacements.Revive, moves ? "OUT OF MOVES!" : "TIME'S UP!", body,
-            "CONTINUE", 960, () => Continue(extraMoves, extraSec), () => OpenLose(reason));
+        int extraSec = moves || crash ? 0 : Mathf.Clamp(Mathf.CeilToInt(_starSeconds * 0.2f / 5f) * 5, 20, 60);
+        int shields = crash ? Economy.C.continueShields : 0;
+        string title = crash ? "YOU CRASHED!" : !moves ? "TIME'S UP!" : GeneratedLevels.IsVolcano(level) ? "LAVA REACHED THE ROAD!" : "OUT OF MOVES!";
+        string gain = crash ? "+" + shields + " SHIELDS" : moves ? "+" + extraMoves + " MOVES" : "+" + extraSec + " SECONDS";
+        return ContinuePanel.Show(reason, title, gain, _continues, AdaptiveDifficulty.LevelFails(AdaptiveDifficulty.Puzzle, level),
+            () => Continue(extraMoves, extraSec, shields), () => OpenLose(reason));
     }
 
-    private void Continue(int extraMoves, int extraSec)
+    private void Continue(int extraMoves, int extraSec, int shields)
     {
         if (this == null) return;
-        _continued = true;
+        _continues++;
+        GameStats.RestoreShields(shields);
+        // baska bir sinir da tukenmek uzereyse o da toparlanir: odenen "devam" hemen bosa gitmesin
+        extraMoves = Mathf.Max(extraMoves, GameStats.HasMoveLimit ? 5 - GameStats.MovesLeft : 0);
+        extraSec = Mathf.Max(extraSec, Mathf.CeilToInt(20f - _remaining));
         if (extraMoves > 0) GameStats.AddBonusMoves(extraMoves);
         if (extraSec > 0)
         {
@@ -266,13 +281,15 @@ public sealed class GameplayTimerAndLevelUI : MonoBehaviour
             t += Time.unscaledDeltaTime;
             yield return null;
         }
+        if (this == null || TryOfferContinue(reason)) yield break;
         OpenLose(reason);
     }
 
     private void OpenLose(LoseReason reason)
     {
         LevelProgression.BreakStreak();
-        if (losePanel != null) losePanel.Open(reason);
+        bool lifeLost = Lives.FailAttempt();
+        if (losePanel != null) losePanel.Open(reason, lifeLost);
         else if (timeText != null) timeText.text = "GAME OVER";
     }
 }

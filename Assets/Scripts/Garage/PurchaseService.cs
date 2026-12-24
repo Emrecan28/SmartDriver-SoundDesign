@@ -12,22 +12,30 @@ public interface IPremiumStore
     /// <summary>Magazadaki yerel fiyat yazisi (or. "₺49,99"); bilinmiyorsa null.</summary>
     string GetLocalizedPrice(string productId);
     void Purchase(string productId, System.Action<bool, string> done);
+    /// <summary>Onceki kalici satin almalari geri yukler: her biri icin deliver(productId), sonunda done(basarili, mesaj).</summary>
+    void Restore(System.Action<string> deliver, System.Action<bool, string> done);
 }
 
 public sealed class PlaceholderStore : IPremiumStore
 {
-    public bool IsReady => Application.isEditor;
+    /// <summary>Editor ve gelistirici surumu: satin alma deneme olarak basarili sayilir. Yayin surumunde kapali.</summary>
+    private static bool Test => Application.isEditor || Debug.isDebugBuild;
+
+    public bool IsReady => Test;
     public string GetLocalizedPrice(string productId) => null;
 
     public void Purchase(string productId, System.Action<bool, string> done)
     {
-        if (Application.isEditor)
+        if (Test)
         {
             done?.Invoke(true, "TEST PURCHASE (EDITOR)");
             return;
         }
         done?.Invoke(false, "STORE COMING SOON!");
     }
+
+    public void Restore(System.Action<string> deliver, System.Action<bool, string> done)
+        => done?.Invoke(Test, Test ? "NOTHING TO RESTORE" : "STORE COMING SOON!");
 }
 
 /// <summary>Garajdaki satin alma islemleri tek yerden: coin veya magaza.</summary>
@@ -61,7 +69,7 @@ public static class PurchaseService
                 done?.Invoke(true, null);
                 return;
             case CarPriceType.Coins:
-                if (!Wallet.TrySpend(car.CoinPrice))
+                if (!Wallet.TrySpend(car.CoinPrice, "vehicle"))
                 {
                     done?.Invoke(false, "NOT ENOUGH COINS");
                     return;

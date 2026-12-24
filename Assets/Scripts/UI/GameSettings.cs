@@ -33,11 +33,14 @@ public static class GameSettings
     /// <summary>Titresim acikse telefonu kisa titretir (sadece mobilde).</summary>
     public static void Vibrate()
     {
-        if (!Vibration) return;
-#if UNITY_ANDROID || UNITY_IOS
-        Handheld.Vibrate();
-#endif
+        Haptics.Heavy();
     }
+
+#if UNITY_ANDROID || UNITY_IOS
+    /// <summary>Cagrilmaz: Unity bu cagriyi gorunce Android titresim iznini kendisi ekler (Haptics bu izni kullanir).</summary>
+    [UnityEngine.Scripting.Preserve]
+    private static void KeepVibratePermission() => Handheld.Vibrate();
+#endif
 
     /// <summary>
     /// Sahnedeki ses kaynaklarini ayarlara gore susturur. Muzik sadece MusicPlayerController'dir;

@@ -280,14 +280,14 @@ public sealed class PuzzleCarController : MonoBehaviour
         if (GameplayTimerAndLevelUI.Instance != null && GameplayTimerAndLevelUI.Instance.IsEnded) return false;
         if (GameStats.OutOfMoves)
         {
-            Sfx.Blocked();
+            Sfx.Blocked(transform.position);
             return false;
         }
         Vector2 dir = QuantizeFacingDirection() * (sign > 0 ? 1f : -1f);
         if (!CanStep(dir))
         {
-            if (BlockedByWall(dir)) Sfx.WallHit();
-            else Sfx.Blocked();
+            if (BlockedByWall(dir)) Sfx.WallHit(transform.position);
+            else Sfx.Blocked(transform.position);
             if (_wiggleCo == null) _wiggleCo = StartCoroutine(Wiggle());
             return false;
         }
@@ -481,7 +481,7 @@ public sealed class PuzzleCarController : MonoBehaviour
         StartCoroutine(MoveStep(start, target, stepDurationSeconds * Mathf.Lerp(0.55f, 1f, dist / Mathf.Max(0.01f, stepDistance))));
 
         GameStats.AddMove();
-        Sfx.CarPop();
+        Sfx.CarPop(transform.position);
         Fx.Puff((Vector3)(start - dir * 0.45f), dir, 3, 0.26f);
 
         int sign = Vector2.Dot(dir, QuantizeFacingDirection()) >= 0f ? 1 : -1;
@@ -801,6 +801,14 @@ public sealed class PuzzleCarController : MonoBehaviour
         return BoxGap(o, dir, perp, aB, aF, l0, l1);
     }
 
+    /// <summary>BoxGap ile ayni kural, sayilarla (ipucu aramasi icin hizli): on yuz front, yanal aralik l0..l1; digeri oa0 ondeki yuzu, ol0..ol1.</summary>
+    public static float AxisGap(float front, float l0, float l1, float oa0, float ol0, float ol1)
+    {
+        if ((l1 < ol1 ? l1 : ol1) - (l0 > ol0 ? l0 : ol0) <= LatTol) return float.MaxValue;   // yanda
+        if (oa0 < front - FrontTol) return float.MaxValue;                                    // arkada ya da ic ice
+        return oa0 > front ? oa0 - front : 0f;
+    }
+
     /// <summary>
     /// Bu bosluk icin oyunun yapacagi hamle (StepUnit cinsinden; 0 = gidemez).
     /// alongUnits: arabanin baslangictan bu yondeki uzakligi (StepUnit); siradaki yuvaya kadar gidilir.
@@ -834,7 +842,7 @@ public sealed class PuzzleCarController : MonoBehaviour
 
     private IEnumerator TowRoutine()
     {
-        Sfx.CarPop();
+        Sfx.CarPop(transform.position);
         float t = 0f;
         const float up = 0.18f, away = 0.42f;
         while (t < up)

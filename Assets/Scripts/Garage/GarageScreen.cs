@@ -122,13 +122,21 @@ public sealed class GarageScreen : MonoBehaviour
             UIKit.Place(_fallbackCar.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0.5f), new Vector2(side, side), new Vector2(0f, stageMid));
         }
 
+        // ust yazilar her sahnede okunsun: yukaridan asagi eriyen yumusak golge
+        Image shade = UIKit.NewImage("TopShade", transform, TopShade(), new Color(0.02f, 0.04f, 0.08f, 1f));
+        shade.rectTransform.anchorMin = new Vector2(0f, 1f);
+        shade.rectTransform.anchorMax = new Vector2(1f, 1f);
+        shade.rectTransform.pivot = new Vector2(0.5f, 1f);
+        shade.rectTransform.sizeDelta = new Vector2(0f, 150f + safeTop);
+        shade.rectTransform.anchoredPosition = Vector2.zero;
+
         // ust bar
         Button back = UIKit.IconButton(transform, "ui_btn_back", 44f, Close);
         UIKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, 44f), new Vector2(10f, -10f - safeTop));
         string titleText = _world == GameWorld.Plane ? "HANGAR" : _world == GameWorld.Ship ? "MARINA" : "GARAGE";
         TMP_Text title = UIKit.NewText("Title", transform, titleText, 18f, new Color(1f, 1f, 1f, 0.82f), TextAlignmentOptions.Center, true);
-        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(120f, 30f), new Vector2(-22f, -17f - safeTop));
-        CoinCounter.Create(transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -16f - safeTop), 32f);
+        UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(120f, 30f), new Vector2(0f, -17f - safeTop));
+        CoinCounter.Create(transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f, -19f - safeTop), 26f);
 
         // arac adi (solda, buyuk) + durum rozeti ve sira (sagda)
         _name = UIKit.NewText("Name", transform, "", 30f, Color.white, TextAlignmentOptions.BottomLeft, true);
@@ -138,17 +146,17 @@ public sealed class GarageScreen : MonoBehaviour
         _name.textWrappingMode = TextWrappingModes.NoWrap;
         UIKit.Place(_name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(w - 130f, 38f), new Vector2(16f, -56f - safeTop));
         _tagline = UIKit.NewText("Tagline", transform, "", 12f, new Color(1f, 1f, 1f, 0.72f), TextAlignmentOptions.TopLeft, true);
-        UIKit.Place(_tagline.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(w - 32f, 18f), new Vector2(17f, -95f - safeTop));
+        UIKit.Place(_tagline.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(w - 32f, 18f), new Vector2(16f, -95f - safeTop));
 
         Image badge = UIKit.NewImage("Badge", transform, UIKit.GetSprite("ui_round"), Gold);
         badge.type = Image.Type.Sliced;
         badge.pixelsPerUnitMultiplier = 3f;
         _badgeRect = badge.rectTransform;
-        UIKit.Place(_badgeRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(92f, 20f), new Vector2(-14f, -58f - safeTop));
+        UIKit.Place(_badgeRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(92f, 20f), new Vector2(-16f, -62f - safeTop));
         _badge = UIKit.NewText("Text", _badgeRect, "", 11f, UIKit.TitleColor);
         UIKit.Stretch(_badge.rectTransform);
         _count = UIKit.NewText("Count", transform, "", 12f, new Color(1f, 1f, 1f, 0.6f), TextAlignmentOptions.Right, true);
-        UIKit.Place(_count.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(90f, 18f), new Vector2(-16f, -82f - safeTop));
+        UIKit.Place(_count.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(90f, 18f), new Vector2(-16f, -95f - safeTop));
 
         // oklar + kilit
         Button prev = ArrowButton(-1);
@@ -185,6 +193,24 @@ public sealed class GarageScreen : MonoBehaviour
         Refresh(false);
         CenterStrip(false);
         StartCoroutine(FadeIn());
+    }
+
+    private static Sprite _topShade;
+
+    private static Sprite TopShade()
+    {
+        if (_topShade != null) return _topShade;
+        const int H = 32;
+        Texture2D t = new Texture2D(1, H, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
+        for (int y = 0; y < H; y++)
+        {
+            float k = y / (H - 1f);
+            t.SetPixel(0, y, new Color(1f, 1f, 1f, 0.62f * k * k * (3f - 2f * k)));
+        }
+        t.Apply(false, true);
+        _topShade = Sprite.Create(t, new Rect(0, 0, 1, H), new Vector2(0.5f, 0.5f));
+        _topShade.hideFlags = HideFlags.DontSave;
+        return _topShade;
     }
 
     private void BuildStats(float yb)
@@ -349,7 +375,7 @@ public sealed class GarageScreen : MonoBehaviour
         if (_show3D != null) _show3D.Show(car, owned);
         if (_fallbackCar != null)
         {
-            _fallbackCar.sprite = CarCatalog.GetSprite(car);
+            _fallbackCar.sprite = car.World == GameWorld.Car ? CarCatalog.GetSprite(car) : CarCatalog.GetThumb(car);
             _fallbackCar.color = owned ? Color.white : new Color(0.55f, 0.57f, 0.65f, 1f);
         }
         _lock.gameObject.SetActive(!owned);
@@ -483,20 +509,7 @@ public sealed class GarageScreen : MonoBehaviour
     /// <summary>Coin yetmeyince istege bagli odullu teklif (limitli; hazir degilse hic gorunmez).</summary>
     private void OfferFreeCoins()
     {
-        MonetizationConfig cfg = AdManager.Config;
-        if (cfg == null) return;
-        int amount = cfg.freeCoinsAmount;
-        RewardedAdController.ShowOfferPanel(AdPlacements.FreeCoins, Loc.T("FREE COINS"),
-            Loc.T("Watch a short ad and get\n<color=#FFD246>+" + amount + " COINS</color> right now?"),
-            Loc.T("+" + amount + " COINS"), SortingOrder + 60,
-            () =>
-            {
-                Wallet.Add(amount);
-                if (this == null) return;
-                Sfx.Celebrate();
-                ShowToast(Loc.T("+" + amount + " COINS!"), new Color(1f, 0.85f, 0.3f, 1f));
-                Refresh(false);
-            }, null);
+        CoinOffer.Show(SortingOrder + 60, () => { if (this != null) Refresh(false); });
     }
 
     private void Celebrate()

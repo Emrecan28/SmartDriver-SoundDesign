@@ -41,6 +41,7 @@ public static class AdFrequencyLimiter
     {
         MonProfile p = PlayerSessionAnalytics.P;
         if (p == null) return "not_initialized";
+        if (StoreCatalog.HasNoAds) return "no_ads_owned";      // satin alindi: gecis reklami bir daha asla
         if (!cfg.adsEnabled || !cfg.interstitialEnabled) return "disabled";
         if (Application.isEditor && !cfg.editorInterstitials) return "editor_off";
         if (!arm.interstitialEnabled) return "experiment_arm_off";
@@ -83,6 +84,16 @@ public static class AdFrequencyLimiter
             case AdPlacements.FreeCoins:
                 if (p.freeCoinsToday >= cfg.freeCoinsMaxPerDay) return "placement_day_cap";
                 if (PlayerSessionAnalytics.NowUnix - p.lastFreeCoinsUnix < (long)(cfg.freeCoinsCooldownMin * 60f)) return "placement_cooldown";
+                break;
+            case AdPlacements.LifeRefill:
+                if (Economy.DayCount("ad_" + placement) >= cfg.lifeAdsPerDay) return "placement_day_cap";
+                break;
+            case AdPlacements.FreeHints:
+                if (Economy.DayCount("ad_" + placement) >= cfg.hintAdsPerDay) return "placement_day_cap";
+                break;
+            case AdPlacements.FreeBooster:
+                if (PlayerSessionAnalytics.RunCount(placement) >= 1) return "placement_run_cap";
+                if (Economy.DayCount("ad_" + placement) >= cfg.boosterAdsPerDay) return "placement_day_cap";
                 break;
         }
         return null;

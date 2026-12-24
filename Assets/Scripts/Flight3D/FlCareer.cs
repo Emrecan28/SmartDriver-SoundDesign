@@ -265,22 +265,23 @@ public sealed partial class FlightGame3D
 
     private float GroundKt() => new Vector2(_plane.Velocity.x, _plane.Velocity.z).magnitude * FlAircraft.Kt;
 
-    private void Fail(string title, string text)
+    /// <param name="fix">Kaldigi yerden devam edilirse yapilacak is (or. ek sure). null: devam teklif edilmez.</param>
+    private void Fail(string title, string text, System.Action fix = null, string gain = null)
     {
         if (_over) return;
         _over = true;
         _failTitle = title;
         _failText = text;
-        StartCoroutine(FailRoutine(title));
+        StartCoroutine(FailRoutine(title, fix, gain));
     }
 
-    private IEnumerator FailRoutine(string title)
+    private IEnumerator FailRoutine(string title, System.Action fix, string gain)
     {
         _hud.Big(title, "", FlUiKit.Red, 2f);
         GameSettings.Vibrate();
         float t = 0f;
         while (t < 1.6f) { t += Time.unscaledDeltaTime; yield return null; }
-        ShowResult(false, title, 0);
+        OfferContinue(false, title + "!", gain, "CARRY ON RIGHT WHERE YOU ARE", fix, title);
     }
 
     private static MaterialPropertyBlock _tintMpb;
@@ -362,7 +363,7 @@ public sealed partial class FlightGame3D
         _routeIdx = 0;
         _in.SetFlightButtons(false, false, true);
         ActionButton("PUSH\nBACK", new Vector2(-111f, 104f), new Vector2(72f, 58f), StartPushback);
-        _phaseText = "Tap PUSH BACK - the tug pushes you out of the gate";
+        _phaseText = "Tap PUSH BACK, the tug pushes you out of the gate";
     }
 
     private void PlaceTug()
@@ -440,7 +441,7 @@ public sealed partial class FlightGame3D
         float gs = GroundKt();
         if (_taxiStage <= 4 && _plane.OnGround)
         {
-            if (gs > 30.5f) { _overspeedT += dt; _hud.Callout("SLOW DOWN - MAX 30 KT", FlUiKit.Amber, 0.4f); }
+            if (gs > 30.5f) { _overspeedT += dt; _hud.Callout("SLOW DOWN, MAX 30 KT", FlUiKit.Amber, 0.4f); }
             if (_world.Airport != null && !_world.Airport.Paved(p.x, p.z, out _)) { _offPaveT += dt; _hud.Callout("BACK ON THE TAXIWAY!", FlUiKit.Red, 0.4f); }
         }
         if (_taxiStage == 2 || _taxiStage == 4)
@@ -484,7 +485,7 @@ public sealed partial class FlightGame3D
                 AddGate(new Vector3(-300f, 610f, 4900f), new Vector3(-0.15f, 0f, 1f), 90f);
                 _gateIdx = 0;
                 RefreshGates();
-                _hud.Big("LINED UP RWY 36", "Full throttle - take off!", FlUiKit.Green, 2.6f);
+                _hud.Big("LINED UP RWY 36", "Full throttle, take off!", FlUiKit.Green, 2.6f);
             }
         }
         else if (_taxiStage == 3)
@@ -522,19 +523,19 @@ public sealed partial class FlightGame3D
         FlAircraft p = _plane;
         switch (_taxiStage)
         {
-            case 0: _phaseText = "Tap PUSH BACK - the tug pushes you out of the gate"; break;
+            case 0: _phaseText = "Tap PUSH BACK, the tug pushes you out of the gate"; break;
             case 1: _phaseText = "Pushing back... keep the brakes off"; break;
             case 2:
-                if (_routeIdx == _holdIdx) _phaseText = "Stop before the RED hold arrow - hold BRAKE";
-                else _phaseText = GroundKt() < 3f ? "Throttle up a little (20%) to start rolling - steer with the stick" : "Follow the yellow arrows - max 30 kt";
+                if (_routeIdx == _holdIdx) _phaseText = "Stop before the RED hold arrow, hold BRAKE";
+                else _phaseText = GroundKt() < 3f ? "Throttle up a little (20%) to start rolling, steer with the stick" : "Follow the yellow arrows, max 30 kt";
                 break;
-            case 3: _phaseText = "Holding short of runway 36 - wait for the tower"; break;
+            case 3: _phaseText = "Holding short of runway 36, wait for the tower"; break;
             case 4: _phaseText = "Turn onto the runway and line up on the centerline"; break;
             default:
                 if (p.OnGround && p.Ctl.Throttle < 0.95f && p.Ias < 30f) _phaseText = "Push the THROTTLE all the way up (TOGA)";
                 else if (p.OnGround && p.Ias < p.Frame.Vr) _phaseText = "Keep it straight... rotate at " + Mathf.RoundToInt(p.Frame.Vr) + " kt";
-                else if (p.OnGround) _phaseText = "ROTATE - pull the stick back gently";
-                else if (p.GearDown) _phaseText = "Positive climb - GEAR UP";
+                else if (p.OnGround) _phaseText = "ROTATE, pull the stick back gently";
+                else if (p.GearDown) _phaseText = "Positive climb, GEAR UP";
                 else _phaseText = "Fly through the rings";
                 if (_gateIdx >= _gates.Count && _gates.Count > 0 && !p.OnGround) Finish(true, "TAXI & TAKEOFF COMPLETE");
                 break;
@@ -615,7 +616,7 @@ public sealed partial class FlightGame3D
         {
             _busPlaneHits++;
             Radio("APRON", Pick("Bus four, you just touched the aircraft. Slow down!", "Easy! That jet costs more than the whole bus fleet."), FlUiKit.Red);
-            if (_busPlaneHits >= 3) Fail("AIRCRAFT DAMAGED", "The jet can't fly after three hits.\n<size=80%>Tip: slow down near the aircraft and keep away from the engines.</size>");
+            if (_busPlaneHits >= 3) Fail("AIRCRAFT DAMAGED", "The jet can't fly after three hits.\n<size=80%>Tip: slow down near the aircraft and keep away from the engines.</size>", () => _busPlaneHits = 1, "+2 HITS ALLOWED");
         }
         else
         {
@@ -679,7 +680,7 @@ public sealed partial class FlightGame3D
                     _cam.FixedLook = Vector3.Lerp(_stairsBottom, _planeDoor, 0.5f) + Vector3.up * 1.5f;
                     _cam.FixedFov = 50f;
                 }
-                if (_missionT - _driveStart > 240f) Fail("TOO SLOW", "The flight left without its passengers.\n<size=80%>Tip: follow the marker - the aircraft is north of the terminal.</size>");
+                if (_missionT - _driveStart > 240f) Fail("TOO SLOW", "The flight left without its passengers.\n<size=80%>Tip: follow the marker, the aircraft is north of the terminal.</size>", () => _driveStart = _missionT - 180f, "+60 SECONDS");
                 break;
             }
             case 2:
@@ -694,7 +695,7 @@ public sealed partial class FlightGame3D
         {
             case 0: _phaseText = "Passengers are boarding the bus... " + _paxIn + " / " + PaxCount; break;
             case 1:
-                _phaseText = Mathf.Abs(_bus.Speed) < 0.3f && _missionT - _driveStart < 4f ? "Stick UP = drive, DOWN = reverse, LEFT/RIGHT = steer" : "Drive to the aircraft - park in the box next to the jet bridge";
+                _phaseText = Mathf.Abs(_bus.Speed) < 0.3f && _missionT - _driveStart < 4f ? "Stick UP = drive, DOWN = reverse, LEFT/RIGHT = steer" : "Drive to the aircraft, park in the box next to the jet bridge";
                 _markerTarget = _busZone + Vector3.up * 2f;
                 _markerLabel = Mathf.RoundToInt(Vector3.Distance(_bus.transform.position, _busZone)) + " M";
                 break;
@@ -725,7 +726,7 @@ public sealed partial class FlightGame3D
         _lastGateIdx = 0;
         _lastHits = 0;
         _in.SetFlightButtons(false, true, false);
-        _phaseText = "Throttle FULL - afterburner!";
+        _phaseText = "Throttle FULL, afterburner!";
     }
 
     private void TickSupersonic()
@@ -753,12 +754,12 @@ public sealed partial class FlightGame3D
         float m = _plane.Mach;
         if (_gateIdx <= 2)
         {
-            if (m < 0.92f) _phaseText = "Throttle FULL (afterburner) - nose slightly down to build speed";
+            if (m < 0.92f) _phaseText = "Throttle FULL (afterburner), nose slightly down to build speed";
             else if (m < 1f) _phaseText = "Almost there... push through the transonic drag!";
             else _phaseText = "SUPERSONIC! Hold it through the gold gates";
         }
-        else _phaseText = m > 0.95f ? "Throttle IDLE - slow below MACH 0.95 for the last gate" : "Fly through the last gate";
-        if (Mathf.Abs(_plane.transform.position.x) > 8800f || Mathf.Abs(_plane.transform.position.z) > 8800f) _phaseText = "Leaving the area - turn back!";
+        else _phaseText = m > 0.95f ? "Throttle IDLE, slow below MACH 0.95 for the last gate" : "Fly through the last gate";
+        if (Mathf.Abs(_plane.transform.position.x) > 8800f || Mathf.Abs(_plane.transform.position.z) > 8800f) _phaseText = "Leaving the area, turn back!";
         if (_gateIdx >= _gates.Count && _gates.Count > 0) Finish(true, _superOk > 0 ? "SUPERSONIC!" : "COURSE COMPLETE");
     }
 
@@ -889,12 +890,16 @@ public sealed partial class FlightGame3D
         if (_palletsLeft <= 0) _phaseText = "Watching the last pallet...";
         else if (agl > 750f) _phaseText = "Descend to 400-600 ft above the ground";
         else if (_plane.Ias > 175f) _phaseText = "Slow down to about 150 kt";
-        else if (agl < 200f) _phaseText = "Too low - climb a little!";
+        else if (agl < 200f) _phaseText = "Too low, climb a little!";
         else _phaseText = "Press DROP when the YELLOW circle crosses the orange target";
         if (next != null)
         {
+            // sari halka hedefin ustune gelince acikca soylenir
+            Vector3 off = _ccip != null && _ccip.gameObject.activeSelf ? _ccip.transform.position - next.P : Vector3.one * 999f;
+            off.y = 0f;
+            if (_palletsLeft > 0 && off.magnitude < 30f) _phaseText = "DROP NOW!";
             _markerTarget = next.P + Vector3.up * 20f;
-            _markerLabel = "DZ " + (_zones.IndexOf(next) + 1) + "  " + (Vector3.Distance(_plane.transform.position, next.P) / 1852f).ToString("0.0") + " NM";
+            _markerLabel = "DZ " + (_zones.IndexOf(next) + 1) + "  " + Far(Vector3.Distance(_plane.transform.position, next.P));
         }
     }
 
@@ -925,22 +930,25 @@ public sealed partial class FlightGame3D
         {
             _combat.MissilesLeft = 0;
             _combat.FlaresLeft = 0;
-            _combat.AddDrone(new Vector3(-600f, 0f, -2600f), 700f, 95f, 1800f, 0f, 1f, 50f);
-            _combat.AddDrone(new Vector3(800f, 0f, -1800f), 900f, 105f, 2100f, 120f, -1f, 80f);
-            _combat.AddDrone(new Vector3(-300f, 0f, -600f), 1000f, 110f, 1600f, 240f, 1f, 60f);
-            _combat.AddDrone(new Vector3(1200f, 0f, 600f), 800f, 120f, 2300f, 60f, -1f, 100f);
-            _combat.AddDrone(new Vector3(-1200f, 0f, 1200f), 1100f, 125f, 1900f, 180f, 1f, 120f);
+            // Kolay: daha genis daire, daha yavas drone, daha az inis cikis (tek parmakla kuyruga girilebilsin)
+            bool ez = _plane.Assist == FlAssist.Easy;
+            float kr = ez ? 1.7f : 1f, ks = ez ? 0.7f : 1f, kb = ez ? 0.5f : 1f;
+            _combat.AddDrone(new Vector3(-600f, 0f, -2600f), 700f * kr, 95f * ks, 1800f, 0f, 1f, 50f * kb);
+            _combat.AddDrone(new Vector3(800f, 0f, -1800f), 900f * kr, 105f * ks, 2100f, 120f, -1f, 80f * kb);
+            _combat.AddDrone(new Vector3(-300f, 0f, -600f), 1000f * kr, 110f * ks, 1600f, 240f, 1f, 60f * kb);
+            _combat.AddDrone(new Vector3(1200f, 0f, 600f), 800f * kr, 120f * ks, 2300f, 60f, -1f, 100f * kb);
+            _combat.AddDrone(new Vector3(-1200f, 0f, 1200f), 1100f * kr, 125f * ks, 1900f, 180f, 1f, 120f * kb);
             _timeLimit = 240f;
         }
         _timeLimit *= 1f + 0.3f * _help;      // bu gorevde takildiysa biraz daha sure
         _combat.OnKill = t =>
         {
             int left = _combat.Alive;
-            _hud.Big(t.Bandit ? Pick("SPLASH ONE!", "GOOD KILL!") : Pick("DRONE DOWN!", "TARGET DOWN!"), left > 0 ? left + " left" : "", FlUiKit.Green, 2f);
+            if (left > 0) Praise.Moment(t.Bandit ? Pick("DIRECT HIT!", "GOT ONE!") : Pick("DRONE DOWN!", "DIRECT HIT!"), left + " LEFT", _combat.Kills);
             Sfx.Chirp();
             if (left == 0) Finish(true, t.Bandit ? "AIRSPACE CLEAR" : "TRAINING COMPLETE");
         };
-        _combat.OnPlayerDown = reason => _plane.ForceCrash(reason);
+        _combat.OnPlayerDown = reason => { if (Time.time > _shieldUntil) _plane.ForceCrash(reason); };
         _combat.OnMessage = (s, c) => _hud.Toast(s, c, 1.8f);
 
         _in.SetFlightButtons(false, true, false);
@@ -954,7 +962,7 @@ public sealed partial class FlightGame3D
             Image flr = _in.AddAction("FLARE\n16", new Vector2(-111f, 222f), new Vector2(68f, 52f), () => { if (_combat != null && !_over) { _combat.DropFlares(); UpdateAmmo(); } }, out _flrText);
             flr.color = new Color(0.95f, 0.75f, 0.2f, 0.88f);
         }
-        _phaseText = intercept ? "Bandits inbound from the north - turn and meet them" : "Find the drones and get on their tail";
+        _phaseText = intercept ? "Bandits inbound from the north, turn and meet them" : "Find the drones and get on their tail";
     }
 
     private void UpdateAmmo()
@@ -971,7 +979,7 @@ public sealed partial class FlightGame3D
         {
             int need = _m.Kind == Kind.Dogfight ? 3 : 2;
             if (_combat.Kills >= need) Finish(true, _m.Kind == Kind.Dogfight ? "TRAINING PASSED" : "BANDITS REPELLED");
-            else Fail("TIME UP", "Only " + _combat.Kills + " of " + _combat.Targets.Count + " targets down.\n<size=80%>Tip: get close (under 1 km) behind the target before firing.</size>");
+            else Fail("TIME UP", "Only " + _combat.Kills + " of " + _combat.Targets.Count + " targets down.\n<size=80%>Tip: get close (under 1 km) behind the target before firing.</size>", () => _timeLimit = _missionT + 60f, "+60 SECONDS");
         }
         if (_flrText != null && _combat.Incoming)
         {
@@ -992,12 +1000,12 @@ public sealed partial class FlightGame3D
             _markerLabel = d >= 1000f ? (d / 1000f).ToString("0.0") + " KM" : Mathf.RoundToInt(d) + " M";
             if (_m.Kind == Kind.Intercept)
             {
-                if (_combat.Incoming) _phaseText = "MISSILE INCOMING - press FLARE and turn hard!";
-                else if (_combat.Locked != null && _combat.MissilesLeft > 0) _phaseText = "LOCKED - press MISSILE!";
-                else if (d < 1200f) _phaseText = "Close range - use the gun (hold FIRE)";
+                if (_combat.Incoming) _phaseText = "MISSILE INCOMING, press FLARE and turn hard!";
+                else if (_combat.Locked != null && _combat.MissilesLeft > 0) _phaseText = "LOCKED, press MISSILE!";
+                else if (d < 1200f) _phaseText = "Close range, use the gun (hold FIRE)";
                 else _phaseText = "Put a bandit in the box to lock on";
             }
-            else _phaseText = d > 1500f ? "Chase the drone - full throttle, turn toward the marker" : "Put the drone on the green cross and hold FIRE";
+            else _phaseText = d > 1500f ? "Chase the drone, full throttle, turn toward the marker" : "Put the drone on the green cross and hold FIRE";
         }
     }
 
@@ -1060,10 +1068,10 @@ public sealed partial class FlightGame3D
         FlAircraft p = _plane;
         float vref = p.Frame.VrefFor(p.Flaps);
         if (!_enginesOut) _phaseText = "Cruise descent to runway 36...";
-        else if (p.RadioAlt > 420f) _phaseText = "No engines! Keep about " + Mathf.RoundToInt(vref + 25f) + " kt - nose down to keep speed";
+        else if (p.RadioAlt > 420f) _phaseText = "No engines! Keep about " + Mathf.RoundToInt(vref + 25f) + " kt, nose down to keep speed";
         else if (!p.GearDown) _phaseText = "GEAR DOWN now";
-        else if (p.Flaps < 3 && p.Ias > vref + 5f) _phaseText = "Extra speed - add FLAPS to slow down";
-        else if (p.RadioAlt > 15f) _phaseText = "Aim for the runway - you only get one try";
+        else if (p.Flaps < 3 && p.Ias > vref + 5f) _phaseText = "Extra speed, add FLAPS to slow down";
+        else if (p.RadioAlt > 15f) _phaseText = "Aim for the runway, you only get one try";
         else _phaseText = "Flare gently...";
         if (_gateIdx >= _gates.Count) { _markerTarget = FlAirport.AimPoint(0); _markerLabel = "RWY 36"; }
         return true;

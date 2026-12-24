@@ -117,7 +117,7 @@ public sealed class MockAdProvider : IAdProvider
         UIKit.Place(info.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(320f, 24f), new Vector2(0f, 24f));
         TMP_Text count = UIKit.NewText("Count", _overlay.transform, "", 40f, Color.white, TextAlignmentOptions.Center, true);
         UIKit.Place(count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(200f, 60f), new Vector2(0f, -30f));
-        Button close = UIKit.PillButton(_overlay.transform, "ui_btn_red", rewarded ? "SKIP" : "CLOSE", new Vector2(120f, 40f), 15f,
+        Button close = UIKit.PillButton(_overlay.transform, "ui_btn_red", rewarded ? "SKIP" : "CLOSE AD", new Vector2(120f, 40f), 15f,
             () => closed = true, null, false);
         UIKit.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(120f, 40f), new Vector2(-12f, -40f));
         if (!rewarded) close.gameObject.SetActive(false);
@@ -134,7 +134,7 @@ public sealed class MockAdProvider : IAdProvider
                 {
                     earned = true;
                     TMP_Text lbl = close.GetComponentInChildren<TMP_Text>();
-                    if (lbl != null) lbl.text = "CLOSE";
+                    if (lbl != null) lbl.text = "CLOSE AD";
                     close.GetComponent<Image>().sprite = UIKit.GetSprite("ui_btn_green");
                 }
                 if (!rewarded && !close.gameObject.activeSelf) close.gameObject.SetActive(true);

@@ -76,6 +76,8 @@ public sealed class TouchControls : MonoBehaviour
         get
         {
             if (Time.timeScale <= 0f) return false;
+            if (BoardSpin.Locked) return false;           // platform donuyor
+            if (GameplayStartSfx.Playing) return false;   // bolum acilisi: araba iceri giriyor
             if (_player == null || !_player.isActiveAndEnabled) return false;
             GameplayTimerAndLevelUI t = GameplayTimerAndLevelUI.Instance;
             return t == null || !t.IsEnded;
@@ -97,16 +99,18 @@ public sealed class TouchControls : MonoBehaviour
             _pressedCar = _tracking ? CarAt(_start) : null;
         }
 
+        if (BoardSpin.Locked) _tracking = false;   // donmeden once basilmis parmak, donusten sonra hamle yapmasin
         if (!_tracking) return;
 
         // kaydirma esigi asilinca hemen sur (parmagi kaldirmayi beklemeden)
-        if (!_swiped && p.press.isPressed)
+        // (cok hizli kaydirmada parmak ayni karede kalkmis olabilir: o da kaydirmadir, dokunma degil)
+        if (!_swiped && (p.press.isPressed || p.press.wasReleasedThisFrame))
         {
             Vector2 delta = p.position.ReadValue() - _start;
             if (delta.magnitude >= SwipeThreshold)
             {
                 _swiped = true;
-                if (CanPlay) Swipe(Quantize(delta));
+                if (CanPlay) Swipe(BoardSpin.Map(Quantize(delta)));   // platform ters dururken yon de ters
             }
         }
 

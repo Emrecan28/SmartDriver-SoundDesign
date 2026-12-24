@@ -38,8 +38,14 @@ public sealed class LoadSceneOnClick : MonoBehaviour
 
         if (continueFromLastLevel && GameplaySceneResolver.TryGetLevelFromSceneName(sceneName, out _))
         {
-            int level = FindContinueLevel(sceneName, out sceneToLoad);
-            LevelProgression.SetCurrentLevel(level);
+            int level = FindContinueLevel(sceneName, out string target);
+            Lives.Gate(level, () =>         // can yoksa once can penceresi
+            {
+                LevelProgression.SetCurrentLevel(level);
+                _button.interactable = false;
+                SceneManager.LoadScene(target, LoadSceneMode.Single);
+            });
+            return;
         }
         else if (setCurrentLevelBeforeLoad)
         {

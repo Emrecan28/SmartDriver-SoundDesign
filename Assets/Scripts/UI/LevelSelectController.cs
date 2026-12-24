@@ -115,6 +115,16 @@ public sealed class LevelSelectController : MonoBehaviour
         Button back = UIKit.IconButton(root, "ui_btn_back", 42f * k, () => { if (old != null) old.onClick.Invoke(); });
         UIKit.Place((RectTransform)back.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f * k, 42f * k),
             new Vector2(10f * k, -10f * k - UIKit.SafeTop(root)));
+        // sag ust: canlar (haritadan bolume girerken kac can oldugu gorunsun)
+        if (WorldState.Current == GameWorld.Car && Economy.C.livesEnabled)
+            LivesPill.Create(root, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-10f * k, -21f * k - UIKit.SafeTop(root)), 20f * k);
+
+        // baslik: resim yerine secili dilde yazi, geri dugmesi ve canlarla ayni satirda
+        for (int i = 0; i < root.childCount; i++)
+            if (root.GetChild(i).name.StartsWith("lEVELSELEC")) root.GetChild(i).gameObject.SetActive(false);
+        RectTransform title = UIKit.NewImage("Title", root, null, Color.clear).rectTransform;
+        UIKit.Place(title, new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(150f * k, 40f * k), new Vector2(0f, -31f * k - UIKit.SafeTop(root)));
+        SignText.Add(title, "LEVELS", new Rect(0f, 0f, 1f, 1f), 27f * k);
     }
 
     private float _lastLayoutWidth = -1f;
@@ -506,7 +516,9 @@ public sealed class LevelSelectController : MonoBehaviour
         _levels.Sort((a, b) => a.LevelNumber.CompareTo(b.LevelNumber));
     }
 
-    private void LoadLevel(int levelNumber)
+    private void LoadLevel(int levelNumber) => Lives.Gate(levelNumber, () => EnterLevel(levelNumber));
+
+    private void EnterLevel(int levelNumber)
     {
         if (_loading) return;
         _loading = true;

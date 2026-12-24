@@ -39,6 +39,11 @@ public static class AdPlacements
     public const string Revive = "revive";                 // kaldigin yerden devam (surus modu, bulmacada +hamle / +sure)
     public const string FreeCoins = "free_coins";          // garajda: yetmeyen coin icin bonus
     public const string SkipLevel = "skip_level";          // ayni bolumde 3+ kayiptan sonra: bolumu atla
+    public const string StartBoost = "start_boost";        // taksi: vardiyaya ek sureyle basla
+    public const string DailyDouble = "daily_double";      // gunluk odulu 2 katina cikar
+    public const string LifeRefill = "life_refill";        // can bitince: +1 can
+    public const string FreeBooster = "free_booster";      // bulmaca: +5 hamle / +30 saniye (deneme basina 1)
+    public const string FreeHints = "free_hints";          // ampul hakki bitince: yeni ipuclari
 
     // gecis (kesinti noktasi; karar motoru onaylarsa)
     public const string LevelEnd = "level_end";            // seviye sonu -> sonraki seviye / menu gecisi
