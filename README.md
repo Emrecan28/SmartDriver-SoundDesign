@@ -50,7 +50,7 @@ Driving mode: start engine → accelerate → change lanes around traffic → co
 | 3 | foley_tyre_screech_01 | Tyre screech | Foley | Hard brake at speed | 3D mono | SFX | Volume/pitch by brake & speed | First version: Karahan Yüce (`Tools/generate_sounds.py`). Final version: Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
 | 4 | foley_brake_squeal_01 | Brake | Foley | Key press / brake button | 3D mono | SFX | Random pitch, volume by speed | First version: Karahan Yüce (`Tools/generate_sounds.py`). Final version: Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
 | 5 | sfx_car_horn_01/02 | Horn (Renault Clio 5) | SFX | Key press (H) in drive mode, puzzle level start | 3D mono (drive), 2D (puzzle start) | SFX | Random clip + pitch | Own recording – Emrecan Garip |
-| 6 | sfx_car_crash_heavy_01 / light_01 | Crash (layered) | SFX | Collision | 3D mono | SFX | Layers + random pitch | First version: Karahan Yüce (`Tools/generate_sounds.py`). Final version: Pixabay sound effect 394903 by u_mgq59j5ayf (https://pixabay.com/sound-effects/), mixed with procedural synthesis (`Tools/polish_sounds.py`) (AI tool: Claude, see Credits) |
+| 6 | sfx_car_crash_heavy_01 / light_01 | Crash (layered) | SFX | Collision | 3D mono | SFX | Layers + random pitch | First version: Karahan Yüce (`Tools/generate_sounds.py`). Final version: crash sound from Pixabay: [Sound Effect - Car Crash](https://pixabay.com/sound-effects/film-special-effects-sound-effect-car-crash-394903/) by u_mgq59j5ayf, mixed with procedural synthesis (`Tools/polish_sounds.py`) (AI tool: Claude, see Credits) |
 | 7 | sfx_traffic_car_pass_01 | Near miss / passing car | SFX | Distance (near miss) | 3D mono | SFX | Random pitch | First version: Karahan Yüce (`Tools/generate_sounds.py`). Final version: Own recording (a real car passing, from our highway take) – Karahan Yüce, cleaned and mixed with synthesis (`Tools/polish_sounds.py`) (AI tool: Claude, see Credits) |
 | 8 | sfx_coin_pickup_01 | Coin pickup | SFX | Collision (trigger) | 3D mono | SFX | Pitch rises on streaks | Own recording – Karahan Yüce (+ quiet synth bell underneath) |
 | 9 | foley_puzzle_car_slide_01/02 | Puzzle car slide | Foley | Tap / drag a car | 3D mono | SFX | 2 clips + random pitch, rises on combos | Own recording – Karahan Yüce |
@@ -72,9 +72,19 @@ Driving mode: start engine → accelerate → change lanes around traffic → co
 
 ## Credits & Licences
 - **Own recordings** (#1, #2, #5, #7, #8, #9, #14) – recorded by the team, our own work.
-- **Third-party sample** (#6) – "Sound Effect Car Crash" 394903 by u_mgq59j5ayf, Pixabay, Pixabay Content License (free to use). Original file: `Assets/Audio/ThirdParty/sfx_car_crash_pixabay_394903.mp3`.
+- **Third-party sample** (#6) – the crash sound comes from Pixabay (https://pixabay.com): [Sound Effect - Car Crash](https://pixabay.com/sound-effects/film-special-effects-sound-effect-car-crash-394903/) by u_mgq59j5ayf, Pixabay Content License (free to use). Original file: `Assets/Audio/ThirdParty/sfx_car_crash_pixabay_394903.mp3`.
 - **Procedural / code-made sounds** (#3, #4, #10–#13, #15–#20) – made with code, no external samples.
-- **AI tool:** Claude (Anthropic) helped write the code that makes the procedural sounds and the songs, and the Python scripts that clean our own recordings (noise removal, cutting, EQ). Prompts for the final pass (translated from Turkish): "Clean up the sounds so that they sound much better; look at the assignment requirements." and "Change them if needed, some of them are quite ugly."
+- **AI tool:** Claude (Anthropic) helped write the code that makes the procedural sounds and the songs, and the Python scripts that clean our own recordings (noise removal, cutting, EQ).
+
+### AI prompts
+Our messages were in Turkish; these are translated excerpts.
+
+| Sounds | Prompt |
+|---|---|
+| Game synth sounds: #3, #4, #13, #15, #17, #18, #20 | "The sounds should not feel AI-made from top to bottom. (…) The sounds in every part of the game: from the tyre sound of the car to the buzz of the plane, they should be very professional, very clear, very crisp, very clean." |
+| Songs: #16, #19 | "I downloaded the menu music from a free website, it is a bit like Mario music. Listen to it and produce it yourself, so that we have our own licensed product." |
+| Final pass: #1, #2, #5–#10, #14 | "Clean up the sounds so that they sound much better; look at the assignment requirements." and "Change them if needed, some of them are quite ugly." |
+| Highway ambience and parking pad (#11, #12) and the first versions in `Tools/generate_sounds.py` | The original messages were not saved, so they are not quoted here. What the code was made to do: a soft highway bed with cars passing left and right, a very quiet ambient pad for the puzzle levels, and first versions of the engine, tyre, brake, crash, passing car, countdown, jingles and driving music. |
 
 ## Gameplay Video
-[Docs/SmartDriver_SoundDesign_Gameplay.mp4](Docs/SmartDriver_SoundDesign_Gameplay.mp4) – 2 min 15 s, recorded in the phone view: menu, three puzzle levels (two wins, one loss) and two runs in the drive mode, with all sounds.
+[Docs/SmartDriver_SoundDesign_Gameplay.mp4](Docs/SmartDriver_SoundDesign_Gameplay.mp4) – 2 min 15 s, 1080x1920, recorded in the phone view: menu, three puzzle levels (two wins, one loss) and two runs in the drive mode, with all sounds.

@@ -178,9 +178,9 @@ public sealed class DriverAudio : MonoBehaviour
         _engVol = 0f;
         // uretilen carpisma: darbe + ezilen sac + kirilan cam + suruklenen parcalar (eski kayit hafifce altta)
         // layered crash: heavy hit + light debris (random pitch) + generated metal/glass underneath
-        Shot(_crash, 0.75f, Random.Range(0.92f, 1.06f));
+        Shot(_crash, 0.66f, Random.Range(0.92f, 1.06f));
         Shot(_crashLight, 0.3f, Random.Range(0.85f, 1.15f));
-        Shot(Sfx.CrashClip, 0.3f, Random.Range(0.96f, 1.04f));
+        Shot(Sfx.CrashClip, 0.24f, Random.Range(0.96f, 1.04f));
     }
 
     /// <summary>Odullu "devam" sonrasi: carpismada kisilan muzigi geri ac.</summary>
