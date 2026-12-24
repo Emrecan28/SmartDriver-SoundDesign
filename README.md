@@ -1,6 +1,6 @@
 # Smart Driver – Sound Design
 
-The vehicle part of our game Smart Driver (one puzzle level + the classic driving mode), re-designed with our own sound.
+The vehicle part of our game Smart Driver (five puzzle levels + the driving mode), re-designed with our own sound.
 
 ## Team
 
@@ -10,7 +10,7 @@ The vehicle part of our game Smart Driver (one puzzle level + the classic drivin
 | Karahan Yüce | 230404023 | karahanyuce34581903 | Sound design & recording |
 
 ## 1. Concept
-Smart Driver is a car game made in Unity. For this project we use only its vehicle part: five traffic-jam puzzle levels, where the player slides cars out of a crowded parking area to free the exit, and the classic driving mode, where the player drives on a highway, avoids traffic and collects coins. The goal is to clear the puzzle levels and to drive as far as possible without crashing. All of the audio (engine, tyres, horns, crashes, ambience, UI and music) is designed by our team.
+Smart Driver is a car game made in Unity. For this project we use only its vehicle part: five traffic-jam puzzle levels, where the player slides cars out of a crowded parking area to free the exit, and the classic driving mode, where the player drives on a highway, avoids traffic and collects coins. The goal is to clear the puzzle levels and to drive as far as possible without crashing. The audio (engine, tyres, horns, crashes, ambience, UI and music) is designed by our team; every source is listed below.
 
 ## 2. Genre & Mood
 Genre: casual car puzzle + arcade driving.
@@ -24,47 +24,55 @@ Driving mode: start engine → accelerate → change lanes around traffic → co
 | Input | Action |
 |-------|--------|
 | Tap / drag a car | Move a car in the puzzle level |
-| Gas / brake buttons or W / S | Accelerate / brake |
-| Steer buttons or A / D | Change lanes |
-| Horn button / H | Horn |
+| Swipe | Drive your own car to the finish (puzzle level) |
+| Hold = gas, hold the left side = brake (or W / S) | Accelerate / brake |
+| Swipe left / right (or A / D) | Change lanes |
+| H (keyboard) | Horn |
 
 ## 5. Audio Implementation (Unity)
 - **Scenes:** 5 puzzle levels (`Gameplayscene` … `Gameplayscene_Level5`) and the classic drive mode. Other worlds (plane / ship) and levels are hidden in this build.
 - **Audio Mixer:** `Assets/Resources/SoundDesignMixer.mixer` – Master → Music, SFX, Ambience, UI. `SoundBank.cs` routes every AudioSource to a group.
 - **Trigger types (8):** speed, key press / button, collision, distance (near miss), entering an area (puzzle scene), UI click, game state, drag / movement.
-- **Layers:** engine = 3 recorded/synth layers + car-specific engine synth underneath; crash = heavy hit + light debris + generated metal/glass.
-- **Variation:** random clip (bump, horn), random pitch (crash, brake, slide, bump, near miss), pitch rising on streaks (coin, slide).
-- **2D / 3D:** engine layers are 3D mono on the car; music, ambience beds and UI are 2D (beds stereo).
+- **Layers:** engine = 3 loops made from our real engine recording, following the revs and the gearbox + a car-specific engine synth; crash = heavy hit + light debris + generated metal/glass.
+- **Variation:** random clip (slide, bump, horn), random pitch (crash, brake, slide, bump, near miss), pitch rising on streaks (coin, slide).
+- **2D / 3D:** world sounds (engine layers, wind, tyres, brake, horn, crash, coin, near miss, puzzle cars) are 3D mono and travel with the car or play from the place of the event; the near miss comes from the side the other car is on. Music, ambience beds, UI and the short start cue of a puzzle level are 2D (beds stereo). The quiet live `EngineSynth` layer is generated in code and is 2D.
 - **Audio files:** WAV, 48 kHz, 16-bit, peak-normalized to −1 dBFS, no silence at the start, loops without fades (ambience loops crossfaded into themselves so there is no click). Raw recordings stay in `Assets/Audio/Recordings`.
-- **Scripts:** new `SoundBank.cs`, `Editor/SoundDesignMixerSetup.cs`; changed `DriverAudio.cs`, `Sfx.cs`, `SfxPlayer.cs`, `UIAudioManager.cs`, `MusicPlayerController.cs`, `GameSettings.cs`, `LevelSelectController.cs`, `WinPanelController.cs`, `WorldSwitcher.cs`.
+- **Levels:** every clip has its own playback gain, so the mix keeps headroom (no clipping when engine, music, crash and horn play together).
+- **Sound tools:** `Tools/generate_sounds.py` (first versions), `Tools/polish_sounds.py` (final pass: restores the raw recordings, builds engine, crash, bump and passing car), `Tools/import_game_sounds.py` + `Editor/SoundDesignExport.cs` (WAVs of the sounds the game's synth code makes), `Tools/Music/muzik.py` (our songs).
+- **Scripts:** new `SoundBank.cs` (also sends any unrouted AudioSource to SFX), `Editor/SoundDesignMixerSetup.cs`, `Editor/SoundDesignExport.cs`; changed `DriverAudio.cs`, `DriverGame.cs`, `EngineSynth.cs`, `EngineLoopSfx.cs`, `PuzzleCarController.cs`, `TopDownStepMove2D.cs`, `Sfx.cs`, `SfxPlayer.cs`, `UIAudioManager.cs`, `MusicPlayerController.cs`, `GameSettings.cs`, `LevelSelectController.cs`, `WinPanelController.cs`, `WorldSwitcher.cs`.
 
 ## 6. Sound List
 
 | # | File (Assets/Resources/SoundDesign) | Sound | Category | Trigger | 2D/3D | Mixer Group | Variation | Source |
 |---|---|---|---|---|---|---|---|---|
 | 1 | sfx_engine_start_01 | Engine start | SFX | Game state (first countdown beep) | 3D mono | SFX | – | Own recording – Karahan Yüce |
-| 2 | sfx_engine_loop_low/mid/high_01 | Engine loop (3 layers) | SFX | Speed (continuous) | 3D mono | SFX | Crossfade + pitch by speed | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
-| 3 | foley_tyre_screech_01 | Tyre screech | Foley | Hard brake at speed | 2D | SFX | Volume/pitch by brake & speed | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
-| 4 | foley_brake_squeal_01 | Brake | Foley | Key press / brake button | 2D | SFX | Random pitch, volume by speed | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
-| 5 | sfx_car_horn_01/02 | Horn (Renault Clio 5) | SFX | Key press (H) in drive mode, puzzle level start | 2D | SFX / UI | Random clip + pitch | Own recording – Emrecan Garip |
-| 6 | sfx_car_crash_heavy_01 / light_01 | Crash (layered) | SFX | Collision | 2D | SFX | Layers + random pitch | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
-| 7 | sfx_traffic_car_pass_01 | Near miss / passing car | SFX | Distance (near miss) | 2D | SFX | Random pitch | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
-| 8 | sfx_coin_pickup_01 | Coin pickup | SFX | Collision (trigger) | 2D | SFX | Pitch rises on streaks | Own recording – Karahan Yüce |
-| 9 | foley_puzzle_car_slide_01 | Puzzle car slide | Foley | Tap / drag a car | 2D | SFX | Random pitch, rises on combos | Own recording – Karahan Yüce |
-| 10 | foley_puzzle_car_bump_01-03 | Puzzle car bump | Foley | Collision with blocked car | 2D | SFX | 3 clips + random pitch | Procedural synthesis (Python/numpy) – Emrecan Garip |
+| 2 | sfx_engine_loop_low/mid/high_01 | Engine loop (3 layers) | SFX | Speed (continuous) | 3D mono | SFX | Crossfade + pitch by engine revs | Own engine recording – Karahan Yüce, re-pitched and looped, mixed with procedural synthesis (`Tools/polish_sounds.py`) (AI tool: Claude, see Credits) |
+| 3 | foley_tyre_screech_01 | Tyre screech | Foley | Hard brake at speed | 3D mono | SFX | Volume/pitch by brake & speed | Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
+| 4 | foley_brake_squeal_01 | Brake | Foley | Key press / brake button | 3D mono | SFX | Random pitch, volume by speed | Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
+| 5 | sfx_car_horn_01/02 | Horn (Renault Clio 5) | SFX | Key press (H) in drive mode, puzzle level start | 3D mono (drive), 2D (puzzle start) | SFX | Random clip + pitch | Own recording – Emrecan Garip |
+| 6 | sfx_car_crash_heavy_01 / light_01 | Crash (layered) | SFX | Collision | 3D mono | SFX | Layers + random pitch | Pixabay sound effect 394903 by u_mgq59j5ayf (https://pixabay.com/sound-effects/), mixed with procedural synthesis (`Tools/polish_sounds.py`) (AI tool: Claude, see Credits) |
+| 7 | sfx_traffic_car_pass_01 | Near miss / passing car | SFX | Distance (near miss) | 3D mono | SFX | Random pitch | Own recording (a real car passing, from our highway take) – Karahan Yüce, cleaned and mixed with synthesis (`Tools/polish_sounds.py`) (AI tool: Claude, see Credits) |
+| 8 | sfx_coin_pickup_01 | Coin pickup | SFX | Collision (trigger) | 3D mono | SFX | Pitch rises on streaks | Own recording – Karahan Yüce (+ quiet synth bell underneath) |
+| 9 | foley_puzzle_car_slide_01/02 | Puzzle car slide | Foley | Tap / drag a car | 3D mono | SFX | 2 clips + random pitch, rises on combos | Own recording – Karahan Yüce |
+| 10 | foley_puzzle_car_bump_01-03 | Puzzle car bump | Foley | Collision with blocked car | 3D mono | SFX | 3 clips + random pitch | Procedural synthesis – Emrecan Garip, `Tools/polish_sounds.py` (AI tool: Claude, see Credits) |
 | 11 | amb_highway_loop_01 | Highway ambience | Ambience | Game state (drive mode, loop) | 2D stereo | Ambience | Passing cars panned L/R | Procedural synthesis (Python/numpy) – Emrecan Garip (replaced the noisy first recording) |
 | 12 | mus_parking_ambient_loop_01 | Soft ambient pad (puzzle levels) | Music | Entering a puzzle level (scene) | 2D stereo | Music | – | Procedural synthesis (Python/numpy) – Emrecan Garip |
-| 13 | ui_countdown_beep_01 / go_01 | Countdown | UI | Game state (race start) | 2D | SFX | – | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
+| 13 | ui_countdown_beep_01 / go_01 | Countdown | UI | Game state (race start) | 2D | UI | – | Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
 | 14 | ui_button_click_01 | UI click | UI | UI click | 2D | UI | – | Own recording – Karahan Yüce |
-| 15 | ui_jingle_win_01 / gameover_01 | Win / game over jingle | UI | Game state | 2D | UI | – | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
-| 16 | mus_drive_loop_01 | Background music | Music | Game state (loop) | 2D stereo | Music | – | Procedural synthesis – `Tools/generate_sounds.py` (written with AI help) – Karahan Yüce |
+| 15 | ui_jingle_win_01 / gameover_01 | Win / game over jingle | UI | Game state | 2D stereo | UI | – | Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
+| 16 | mus_drive_loop_01 | Driving music | Music | Game state (drive mode, loop) | 2D stereo | Music | – | Our own song, written in code: `Tools/Music/muzik.py` (AI tool: Claude, see Credits) |
+| 17 | sfx_wind_loop_01 | Wind | SFX | Speed (continuous) | 3D mono | SFX | Volume + pitch by speed | Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
+| 18 | sfx_turbo_blowoff_01 | Turbo blow-off (turbo cars) | SFX | Key press (gas released) | 3D mono | SFX | Random pitch | Procedural synthesis – our game's own synth code `Assets/Scripts/Audio/Sfx*.cs`, exported with `Tools/import_game_sounds.py` (AI tool: Claude, see Credits) |
+| 19 | mus_menu_loop_01 | Menu music | Music | Game state (menu and level map, loop) | 2D stereo | Music | – | Our own song, written in code: `Tools/Music/muzik.py` (AI tool: Claude, see Credits) |
+| 20 | generated at runtime (`Sfx*.cs`, `EngineSynth.cs`) | Small extras: puzzle car arriving, wall hit, whoosh, combo pop, road-clear notes, star, celebration, brake rub, crash detail, car-specific engine synth | SFX | Movement, collision, game state, speed | 3D wall hit, pop, brake rub, crash detail; others 2D | SFX | Several takes + random pitch, notes rise on combos | Procedural synthesis in C#, no audio files (AI tool: Claude, see Credits) |
 
-**Own recordings:** 6 files used in game (team minimum for 2 people: 3). Karahan: #1, #8, #9, #14 (+ the parking ambience recording kept in `Assets/Audio/Recordings`). Emrecan: #5 (two horn takes).
+**Own recordings:** used in 7 rows of the list (team minimum for 2 people: 3). Karahan: #1, #2, #7, #8, #9, #14 (+ the parking ambience recording kept in `Assets/Audio/Recordings`). Emrecan: #5 (two horn takes).
 
 ## Credits & Licences
-- **Own recordings** (#1, #5, #8, #9, #14) – recorded by the team, our own work.
-- **Procedural / code-made sounds** (#2, #3, #4, #6, #7, #10, #11, #12, #13, #15, #16) – generated with our own Python code (`Tools/generate_sounds.py`, and numpy synthesis for #10, #11 and #12), no external samples. The script was written with help from an AI assistant (Claude, Anthropic).
-- No third-party sound files are used in the sounds listed above.
+- **Own recordings** (#1, #2, #5, #7, #8, #9, #14) – recorded by the team, our own work.
+- **Third-party sample** (#6) – "Sound Effect Car Crash" 394903 by u_mgq59j5ayf, Pixabay, Pixabay Content License (free to use). Original file: `Assets/Audio/ThirdParty/sfx_car_crash_pixabay_394903.mp3`.
+- **Procedural / code-made sounds** (#3, #4, #10–#13, #15–#20) – made with code, no external samples.
+- **AI tool:** Claude (Anthropic) helped write the code that makes the procedural sounds and the songs, and the Python scripts that clean our own recordings (noise removal, cutting, EQ). Prompts for the final pass (translated from Turkish): "Clean up the sounds so that they sound much better; look at the assignment requirements." and "Change them if needed, some of them are quite ugly."
 
 ## Gameplay Video
-[Docs/SmartDriver_SoundDesign_Gameplay.mp4](Docs/SmartDriver_SoundDesign_Gameplay.mp4) – 1 min 48 s: menu, 5 puzzle levels and the drive mode, with all sounds.
+[Docs/SmartDriver_SoundDesign_Gameplay.mp4](Docs/SmartDriver_SoundDesign_Gameplay.mp4) – 2 min 15 s, recorded in the phone view: menu, three puzzle levels (two wins, one loss) and two runs in the drive mode, with all sounds.
