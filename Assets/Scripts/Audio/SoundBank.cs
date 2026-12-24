@@ -54,6 +54,21 @@ public static class SoundBank
     {
         SceneManager.activeSceneChanged += (_, s) => UpdateBed(s.name);
         UpdateBed(SceneManager.GetActiveScene().name);
+        _bed.gameObject.AddComponent<MixerRouter>();
+    }
+
+    /// <summary>Safety net: any AudioSource that a game system creates without a mixer group is sent to SFX.</summary>
+    private sealed class MixerRouter : MonoBehaviour
+    {
+        private float _t;
+        private void Update()
+        {
+            _t -= Time.unscaledDeltaTime;
+            if (_t > 0f) return;
+            _t = 0.25f;
+            foreach (AudioSource s in FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (s.outputAudioMixerGroup == null) Route(s, SFX);
+        }
     }
 
     private static void UpdateBed(string scene)

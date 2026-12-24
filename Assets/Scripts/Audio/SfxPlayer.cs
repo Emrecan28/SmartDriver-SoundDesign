@@ -4,7 +4,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class SfxPlayer : MonoBehaviour
 {
-    private const int Voices = 6;
+    private const int Voices = 10;
 
     private static SfxPlayer _instance;
     private AudioSource[] _sources;
@@ -31,23 +31,33 @@ public sealed class SfxPlayer : MonoBehaviour
         _started = new float[Voices];
         for (int i = 0; i < Voices; i++)
         {
-            AudioSource s = gameObject.AddComponent<AudioSource>();
+            // own object per voice, so world sounds can play from the place of the car
+            GameObject go = new GameObject("Voice" + i);
+            go.transform.SetParent(transform, false);
+            AudioSource s = go.AddComponent<AudioSource>();
             s.playOnAwake = false;
             s.loop = false;
             s.spatialBlend = 0f;
+            s.minDistance = 60f;       // panning yes, fading no
+            s.maxDistance = 600f;
+            s.dopplerLevel = 0f;
             s.ignoreListenerPause = true;
             SoundBank.Route(s, SoundBank.SFX);
             _sources[i] = s;
         }
     }
 
-    public void Play(AudioClip clip, float volume, float pitch)
+    /// <summary>at = null: 2D sound. With a position: 3D sound in the world.</summary>
+    public void Play(AudioClip clip, float volume, float pitch, float pan = 0f, Vector3? at = null)
     {
         if (clip == null || _sources == null) return;
         AudioSource s = _sources[_next];
         _next = (_next + 1) % _sources.Length;
+        s.spatialBlend = at.HasValue ? 1f : 0f;
+        s.transform.position = at ?? Vector3.zero;
         s.pitch = pitch;
         s.volume = volume;
+        s.panStereo = Mathf.Clamp(pan, -1f, 1f);
         s.clip = clip;
         s.Play();
         _started[System.Array.IndexOf(_sources, s)] = Time.unscaledTime;

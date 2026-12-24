@@ -9,10 +9,7 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class DriverAudio : MonoBehaviour
 {
-    private const string Folder = "Driver/Audio/";
-
     private AudioSource _wind, _screech, _rub;
-    private static AudioClip _crashGen, _rubGen;
     private EngineSynth _synth;
     private AudioSource[] _oneShots;
     private int _nextShot;
@@ -23,6 +20,7 @@ public sealed class DriverAudio : MonoBehaviour
 
     private AudioClip _crash, _coin, _whoosh, _beep, _go, _blowoff, _brake;
 
+    private Transform _car, _follow;   // sound object that travels with the car (3D sounds sit on it)
     private float _speed01, _throttle, _brakeAmt;
     private float _engVol = 1f;      // kazada sonumlenir
     private bool _running;
@@ -33,33 +31,39 @@ public sealed class DriverAudio : MonoBehaviour
     private void Awake()
     {
         CarDef car = Garage.Selected;
-        _synth = EngineSynth.Create(transform, car != null ? car.Id : null);
-        _wind = Loop("wind");
-        _screech = Loop("tire_screech");
+        _car = new GameObject("CarSounds").transform;
+        _car.SetParent(transform, false);
+        _synth = EngineSynth.Create(_car, car != null ? car.Id : null);
+        AudioClip wind = SoundBank.Get("sfx_wind_loop_01");
+        _wind = NewSource(wind != null ? wind : Sfx.WindLoop, true);
         AudioClip scr = SoundBank.Get("foley_tyre_screech_01");
-        if (scr != null) _screech = NewSource(scr, true);
+        _screech = NewSource(scr != null ? scr : Sfx.SkidLoop, true);
         _engLow = Layer("sfx_engine_loop_low_01");
         _engMid = Layer("sfx_engine_loop_mid_01");
         _engHigh = Layer("sfx_engine_loop_high_01");
         AudioClip amb = SoundBank.Get("amb_highway_loop_01");
         if (amb != null) { _amb = NewSource(amb, true); _amb.spatialBlend = 0f; SoundBank.Route(_amb, SoundBank.Ambience); }
-        if (_rubGen == null) _rubGen = MakeBrakeRub();
-        _rub = NewSource(_rubGen, true);
-        if (_crashGen == null) _crashGen = MakeCrash();
-        _crash = SoundBank.Or("sfx_car_crash_heavy_01", Clip("crash"));
+        _rub = NewSource(Sfx.BrakeRubLoop, true);
+        _crash = SoundBank.Or("sfx_car_crash_heavy_01", Sfx.CrashClip);
         _crashLight = SoundBank.Get("sfx_car_crash_light_01");
         _engineStart = SoundBank.Get("sfx_engine_start_01");
         _horn1 = SoundBank.Get("sfx_car_horn_01");
         _horn2 = SoundBank.Get("sfx_car_horn_02");
-        _coin = SoundBank.Or("sfx_coin_pickup_01", Clip("coin"));
-        _whoosh = SoundBank.Or("sfx_traffic_car_pass_01", Clip("whoosh"));
-        _beep = SoundBank.Or("ui_countdown_beep_01", Clip("beep"));
-        _go = SoundBank.Or("ui_countdown_go_01", Clip("beep_go"));
-        _blowoff = Clip("blowoff");
-        _brake = SoundBank.Or("foley_brake_squeal_01", Clip("brake"));
+        _coin = SoundBank.Or("sfx_coin_pickup_01", Sfx.CoinClip);
+        _whoosh = SoundBank.Or("sfx_traffic_car_pass_01", Sfx.PassClip);
+        _beep = SoundBank.Or("ui_countdown_beep_01", Sfx.BeepClip);
+        _go = SoundBank.Or("ui_countdown_go_01", Sfx.BeepGoClip);
+        _blowoff = SoundBank.Or("sfx_turbo_blowoff_01", Sfx.BlowoffClip);
+        _brake = SoundBank.Or("foley_brake_squeal_01", Sfx.BrakeClip);
 
         _oneShots = new AudioSource[5];
-        for (int i = 0; i < _oneShots.Length; i++) _oneShots[i] = NewSource(null, false);
+        for (int i = 0; i < _oneShots.Length; i++)
+        {
+            // every one-shot voice has its own object, so it can play from its own place in the world
+            GameObject go = new GameObject("Shot" + i);
+            go.transform.SetParent(_car, false);
+            _oneShots[i] = NewSource(null, false, go);
+        }
     }
 
     private void Start()
@@ -67,33 +71,37 @@ public sealed class DriverAudio : MonoBehaviour
         if (GameSettings.Sound) BeginLoops();
     }
 
-    /// <summary>Engine layer loop: 3D, routed to SFX, faded by speed in Update.</summary>
+    /// <summary>The car the sounds belong to. Without this the 3D sources stay at the start line and fade out.</summary>
+    public void Follow(Transform car)
+    {
+        _follow = car;
+        if (_follow != null) _car.position = _follow.position;
+    }
+
+    private void LateUpdate()
+    {
+        if (_follow != null) _car.position = _follow.position;
+    }
+
+    /// <summary>Engine layer loop: routed to SFX, faded by engine revs in Update.</summary>
     private AudioSource Layer(string name)
     {
         AudioClip c = SoundBank.Get(name);
         if (c == null) return null;
-        AudioSource s = NewSource(c, true);
-        s.spatialBlend = 1f;
-        s.minDistance = 60f;
-        s.maxDistance = 600f;
-        return s;
+        return NewSource(c, true);
     }
 
-    private static AudioClip Clip(string name) => Resources.Load<AudioClip>(Folder + name);
-
-    private AudioSource Loop(string name)
+    /// <summary>World sound: 3D on the car, SFX group. Music / ambience / UI switch themselves to 2D.</summary>
+    private AudioSource NewSource(AudioClip clip, bool loop, GameObject on = null)
     {
-        AudioClip c = Clip(name);
-        return c != null ? NewSource(c, true) : null;
-    }
-
-    private AudioSource NewSource(AudioClip clip, bool loop)
-    {
-        AudioSource s = gameObject.AddComponent<AudioSource>();
+        AudioSource s = (on != null ? on : _car.gameObject).AddComponent<AudioSource>();
         s.playOnAwake = false;
         s.loop = loop;
         s.clip = clip;
-        s.spatialBlend = 0f;
+        s.spatialBlend = 1f;
+        s.minDistance = 60f;       // the camera is always closer than this: panning yes, fading no
+        s.maxDistance = 600f;
+        s.dopplerLevel = 0f;       // pitch is controlled by the engine revs
         s.volume = 0f;
         SoundBank.Route(s, SoundBank.SFX);
         return s;
@@ -134,25 +142,27 @@ public sealed class DriverAudio : MonoBehaviour
     public void GasUp()
     {
         if (_synth == null || _synth.Prof == null) return;
-        if (_synth.Prof.Turbo) Shot(_blowoff, 0.3f, Random.Range(0.95f, 1.08f));
+        if (_synth.Prof.Turbo) Shot(_blowoff, 0.32f, Random.Range(0.95f, 1.08f));
         if (_synth.Rpm01 > 0.55f) _synth.Pops(0.45f);
     }
 
     /// <summary>Frene basis ani: yalnizca hizliyken ve kisik (her dokunusta bagirmasin).</summary>
     public void BrakeDown()
     {
-        if (_speed01 > 0.2f) Shot(_brake, 0.6f + 0.4f * Mathf.Min(1f, _speed01), Random.Range(0.95f, 1.05f));
+        if (_speed01 > 0.2f) Shot(_brake, 0.3f + 0.2f * Mathf.Min(1f, _speed01), Random.Range(0.95f, 1.05f));
     }
 
     public void Countdown(bool go)
     {
         // engine start (own recording) on the first countdown beep, so it is in sync with the race start
-        if (!go && !_engineStarted) { _engineStarted = true; Shot(_engineStart, 1f, 1f); }
-        Shot(go ? _go : _beep, 1f, 1f);
+        if (!go && !_engineStarted) { _engineStarted = true; Shot(_engineStart, 0.6f, 1f); }
+        Shot(go ? _go : _beep, go ? 0.4f : 0.28f, 1f, ui: true);
     }
     private bool _engineStarted;
 
-    public void NearMiss() => Shot(_whoosh, 1f, Random.Range(0.9f, 1.1f));
+    /// <summary>Near miss: plays from the side the other car is on (side: -1 left, +1 right).</summary>
+    public void NearMiss(float side = 0f) =>
+        Shot(_whoosh, 0.6f, Random.Range(0.92f, 1.1f), new Vector3(side * 8f, 0f, 0f));
 
     /// <summary>Arka arkaya toplanan coinlerde ses her seferinde biraz incelir.</summary>
     public void Coin()
@@ -160,7 +170,7 @@ public sealed class DriverAudio : MonoBehaviour
         float now = Time.unscaledTime;
         _coinStreak = now - _coinStreakT < 0.9f ? Mathf.Min(_coinStreak + 1, 8) : 0;
         _coinStreakT = now;
-        Shot(_coin, 0.85f, Mathf.Pow(1.0595f, _coinStreak));
+        Shot(_coin, 0.5f, Mathf.Pow(1.0595f, _coinStreak));
     }
 
     public void Crash()
@@ -168,9 +178,9 @@ public sealed class DriverAudio : MonoBehaviour
         _engVol = 0f;
         // uretilen carpisma: darbe + ezilen sac + kirilan cam + suruklenen parcalar (eski kayit hafifce altta)
         // layered crash: heavy hit + light debris (random pitch) + generated metal/glass underneath
-        Shot(_crash, 1f, Random.Range(0.92f, 1.06f));
-        Shot(_crashLight, 0.8f, Random.Range(0.85f, 1.15f));
-        Shot(_crashGen, 0.25f, Random.Range(0.96f, 1.04f));
+        Shot(_crash, 0.75f, Random.Range(0.92f, 1.06f));
+        Shot(_crashLight, 0.3f, Random.Range(0.85f, 1.15f));
+        Shot(Sfx.CrashClip, 0.3f, Random.Range(0.96f, 1.04f));
     }
 
     /// <summary>Odullu "devam" sonrasi: carpismada kisilan muzigi geri ac.</summary>
@@ -191,7 +201,7 @@ public sealed class DriverAudio : MonoBehaviour
     {
         AudioClip h = Random.value < 0.5f ? _horn1 : _horn2;
         if (h == null) h = _horn1 ?? _horn2;
-        Shot(h, 1f, Random.Range(0.97f, 1.03f));
+        Shot(h, 0.4f, Random.Range(0.97f, 1.03f));
     }
 
     private void Update()
@@ -218,33 +228,40 @@ public sealed class DriverAudio : MonoBehaviour
         if (_synth != null)
         {
             float vol = sound ? 0.42f * _engVol : 0f;
-            if (_engLow != null) vol *= 0.12f;   // our engine layers lead, the synth stays underneath
+            if (_engLow != null) vol *= 0.5f;   // the car-specific engine and our recorded layers share the space
             // azami hizin ustunde devir son viteste yavasca yukselir ama sinira dayanmaz
             float sEng = _speed01 <= 1f ? _speed01 : 1f + 0.25f * (1f - Mathf.Exp(-(_speed01 - 1f) * 2f));
             _synth.Drive(dt, sEng, _throttle, _running, _brakeAmt > 0.2f, vol);
         }
 
-        // our engine: low / mid / high loops crossfaded and pitched by speed (speed trigger)
+        // our engine: low / mid / high loops crossfaded and pitched by speed through the gearbox (speed trigger)
         if (_engLow != null)
         {
-            float s = Mathf.Clamp01(_speed01);
-            float on = sound && _running ? _engVol * (0.75f + 0.25f * _throttle) : 0f;
-            float pitch = 0.85f + s * 0.45f;
-            Lerp(_engLow, on * Mathf.Clamp01(1f - s * 1.8f), pitch, k);
-            Lerp(_engMid, on * Mathf.Clamp01(1f - Mathf.Abs(s - 0.5f) * 2.5f), pitch, k);
-            Lerp(_engHigh, on * Mathf.Clamp01((s - 0.55f) * 2.5f), pitch, k);
+            // The loops were made at 50 / 90 / 150 firings per second. Each one is pitched to the same target,
+            // so the layers stay in tune with each other; the revs come from the gearbox, so gear shifts are heard.
+            // same firing rate as the car's own engine synth (revs x cylinders / 2), an octave down if it is very high
+            EngineSynth.Profile pr = _synth != null ? _synth.Prof : null;
+            bool gas = pr != null && !pr.Electric;
+            float fire = gas ? _synth.Rpm01 * pr.Redline / 60f * pr.Cyl * 0.5f : 40f;
+            while (fire > 185f) fire *= 0.5f;
+            float on = sound && _running && gas ? _engVol * (0.16f + 0.1f * _throttle) : 0f;
+            float a = Mathf.Clamp01((fire - 55f) / 30f), b = Mathf.Clamp01((fire - 100f) / 40f);   // low>mid, mid>high
+            const float Quarter = Mathf.PI * 0.5f;                                                 // equal-power crossfade
+            Lerp(_engLow, on * Mathf.Cos(a * Quarter), fire / 50f, k);
+            Lerp(_engMid, on * Mathf.Sin(a * Quarter) * Mathf.Cos(b * Quarter), fire / 90f, k);
+            Lerp(_engHigh, on * Mathf.Sin(b * Quarter), fire / 150f, k);
         }
-        Lerp(_amb, sound && _running ? 0.3f : 0f, 1f, k);
+        Lerp(_amb, sound && _running ? 0.22f : 0f, 1f, k);
 
         float sw = Mathf.Min(_speed01, 1.3f);
-        Lerp(_wind, sound && _running ? 0.05f + sw * sw * 0.2f : 0f, 0.9f + sw * 0.3f, k);
+        Lerp(_wind, sound && _running ? 0.03f + sw * sw * 0.13f : 0f, 0.9f + sw * 0.3f, k);
         // fren: hafif frende balata surtunmesi (hizla artar); lastik cigligi yalnizca sert frende ve hizliyken
         float kb = 1f - Mathf.Exp(-dt * 12f);
         float rub = sound && _running ? _brakeAmt * Mathf.Clamp01(sw * 1.6f) * 0.2f : 0f;
         Lerp(_rub, rub, 0.75f + sw * 0.5f, kb);
         float hard = Mathf.Clamp01((_brakeAmt - 0.4f) / 0.3f) * Mathf.Clamp01((sw - 0.25f) / 0.3f);
         float abs = 0.8f + 0.2f * Mathf.Sin(Time.unscaledTime * 75f);          // ABS titresimi
-        Lerp(_screech, sound && _running ? hard * 0.7f * abs : 0f, 0.95f + sw * 0.12f, kb);
+        Lerp(_screech, sound && _running ? hard * 0.36f * abs : 0f, 0.95f + sw * 0.12f, kb);
     }
 
     private static void Lerp(AudioSource s, float vol, float pitch, float k)
@@ -265,7 +282,7 @@ public sealed class DriverAudio : MonoBehaviour
         }
     }
 
-    private void Shot(AudioClip clip, float vol, float pitch)
+    private void Shot(AudioClip clip, float vol, float pitch, Vector3 offset = default, bool ui = false)
     {
         if (clip == null || !GameSettings.Sound || _oneShots == null) return;
         AudioSource s = _oneShots[_nextShot];
@@ -273,113 +290,11 @@ public sealed class DriverAudio : MonoBehaviour
         s.Stop();
         s.clip = clip;
         s.loop = false;
+        s.transform.localPosition = offset;
+        s.spatialBlend = ui ? 0f : 1f;
+        SoundBank.Route(s, ui ? SoundBank.UI : SoundBank.SFX);
         s.volume = vol;
         s.pitch = pitch;
         s.Play();
-    }
-    // ------------------------------------------------------------------ uretilen sesler (dosya gerektirmez)
-    private static float Rnd(ref uint r)
-    {
-        r ^= r << 13; r ^= r >> 17; r ^= r << 5;
-        return (r & 0xFFFFFF) / 8388608f - 1f;
-    }
-
-    /// <summary>Balata surtunmesi: orta bantta yumusak hisirti, dongu ekleri capraz gecisli.</summary>
-    private static AudioClip MakeBrakeRub()
-    {
-        const int rate = 44100;
-        int n = (int)(rate * 1.4f), fade = rate / 8;
-        float[] d = new float[n + fade];
-        uint rng = 24680u;
-        float lp1 = 0f, lp2 = 0f;
-        float a1 = 1f - Mathf.Exp(-6.2831853f * 1500f / rate), a2 = 1f - Mathf.Exp(-6.2831853f * 380f / rate);
-        for (int i = 0; i < d.Length; i++)
-        {
-            float nz = Rnd(ref rng);
-            lp1 += (nz - lp1) * a1;
-            lp2 += (lp1 - lp2) * a2;
-            float wob = 0.8f + 0.2f * Mathf.Sin(i / (float)rate * 6.2831853f * 9f);
-            d[i] = (lp1 - lp2) * 2.4f * wob;
-        }
-        float[] o = new float[n];
-        for (int i = 0; i < n; i++)
-        {
-            float v = d[i];
-            if (i < fade) { float t = i / (float)fade; v = v * t + d[n + i] * (1f - t); }
-            o[i] = Mathf.Clamp(v, -1f, 1f);
-        }
-        AudioClip c = AudioClip.Create("brake_rub", n, 1, rate, false);
-        c.SetData(o, 0);
-        return c;
-    }
-
-    /// <summary>
-    /// Carpisma: (1) alcak govde darbesi, (2) ezilen sac - uc rezonansli metal tinisi, (3) kirilan cam - yuksek
-    /// frekansli catirti ve cingirtilar, (4) asfaltta suruklenen parca, (5) dokulen kucuk parcalar.
-    /// </summary>
-    private static AudioClip MakeCrash()
-    {
-        const int rate = 44100;
-        int n = (int)(rate * 2.3f);
-        float[] d = new float[n];
-        uint rng = 97531u;
-        float[] rf = { 290f, 830f, 2100f }, rr = { 0.9988f, 0.9982f, 0.9972f }, rg = { 0.9f, 0.6f, 0.35f };
-        float[] y1 = new float[3], y2 = new float[3], a1 = new float[3], a2 = new float[3];
-        for (int k = 0; k < 3; k++) { a1[k] = 2f * rr[k] * Mathf.Cos(6.2831853f * rf[k] / rate); a2[k] = rr[k] * rr[k]; }
-        const int G = 9;
-        float[] gf = new float[G], gon = new float[G], gdec = new float[G];
-        for (int k = 0; k < G; k++)
-        {
-            gf[k] = 2600f + 4800f * Mathf.Abs(Rnd(ref rng));
-            gon[k] = 0.02f + 0.55f * Mathf.Abs(Rnd(ref rng)) * (k / (float)G);
-            gdec[k] = 14f + 22f * Mathf.Abs(Rnd(ref rng));
-        }
-        float hp = 0f, lpS = 0f, lpS2 = 0f, click = 0f;
-        double ph = 0.0;
-        float aH = 1f - Mathf.Exp(-6.2831853f * 3500f / rate);
-        float aS = 1f - Mathf.Exp(-6.2831853f * 1900f / rate), aS2 = 1f - Mathf.Exp(-6.2831853f * 700f / rate);
-        for (int i = 0; i < n; i++)
-        {
-            float t = i / (float)rate;
-            float nz = Rnd(ref rng), nz2 = Rnd(ref rng);
-            // (1) darbe
-            ph += (36.0 + 50.0 * System.Math.Exp(-t * 18.0)) / rate;
-            float thump = (float)System.Math.Sin(ph * 6.283185307) * Mathf.Exp(-t * 7f) * 0.9f;
-            float bang = nz * Mathf.Exp(-t * 30f) * 0.8f;
-            // (2) sac: kisa gurultu darbesiyle uyarilan rezonatorler + ezilme hisirtisi
-            float ex = nz * (Mathf.Exp(-t * 16f) + 0.25f * Mathf.Exp(-Mathf.Abs(t - 0.16f) * 30f));
-            float metal = 0f;
-            for (int k = 0; k < 3; k++)
-            {
-                float y = a1[k] * y1[k] - a2[k] * y2[k] + ex * (1f - rr[k]) * 14f;
-                y2[k] = y1[k]; y1[k] = y;
-                metal += y * rg[k];
-            }
-            float crunch = nz2 * Mathf.Exp(-t * 6f) * 0.3f;
-            // (3) cam
-            hp += (nz - hp) * aH;
-            float glass = (nz - hp) * (Mathf.Exp(-Mathf.Max(0f, t - 0.015f) * 20f) * 0.5f + Mathf.Exp(-Mathf.Abs(t - 0.22f) * 16f) * 0.2f);
-            for (int k = 0; k < G; k++)
-            {
-                float tt = t - gon[k];
-                if (tt > 0f) glass += Mathf.Sin(6.2831853f * gf[k] * tt) * Mathf.Exp(-tt * gdec[k]) * 0.09f;
-            }
-            // (4) suruklenme: 0.15 - 1.3 sn
-            lpS += (nz2 - lpS) * aS;
-            lpS2 += (lpS - lpS2) * aS2;
-            float st = t - 0.15f;
-            float scrape = st > 0f ? (lpS - lpS2) * 1.6f * Mathf.Exp(-st * 2.6f) * (0.7f + 0.3f * Mathf.Sin(t * 70f)) : 0f;
-            // (5) dokulen parcalar
-            if (t > 0.25f && t < 1.7f && (rng & 0x3FF) == 5) click = 0.45f * (1f - t / 1.7f);
-            click *= 0.992f;
-            float bits = (nz - hp) * click;
-
-            float sm = thump + bang + metal * 0.9f + crunch + glass + scrape + bits;
-            sm = sm / (1f + Mathf.Abs(sm));
-            d[i] = sm * Mathf.Clamp01((2.3f - t) / 0.3f);
-        }
-        AudioClip c = AudioClip.Create("crash_gen", n, 1, rate, false);
-        c.SetData(d, 0);
-        return c;
     }
 }

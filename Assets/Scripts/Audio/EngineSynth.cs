@@ -20,40 +20,45 @@ public sealed class EngineSynth : MonoBehaviour
         public int Cyl = 4;
         public float Idle = 850f, Redline = 6500f;
         public int Gears = 5;
-        public float ExhaustHz = 1400f;     // egzoz tinisi (filtre)
-        public float Q = 1.4f;              // rezonans
-        public float Rough = 0.15f;         // atesleme duzensizligi
-        public float Noise = 0.25f;         // hava / mekanik gurultu
-        public float Drive = 1.6f;          // doygunluk (hirlama)
+        public float ExhaustHz = 1400f;     // susturucu: tam gazda kesim (Hz), dusuk = boguk, yuksek = acik
+        public float Pipe = 3f, Header = 0.7f;   // egzoz / manifold uzunlugu (m): motorun "sesinin rengi"
+        public float Reflect = 0.5f;        // borunun tinlamasi
+        public float Rough = 0.12f;         // silindirler arasi fark
+        public float Noise = 0.35f;         // egzozdaki hava
+        public float Intake = 0.3f;         // emis hisirtisi
+        public float Clatter = 0.08f;       // supap / enjektor tikirtisi
+        public float Drive = 1.6f;          // doygunluk
         public float ShiftTime = 0.18f;     // vites gecis suresi
         public float LimiterHold = 0.0f;    // vites atmadan once kesicide kalma suresi (sportif)
         public bool Pops;                   // gaz kesince / viteste patlama
         public bool Turbo;                  // blow-off
         public bool Electric;
         public float Gain = 1f;
-        public int[] Uneven;                // silindir basina atesleme agirligi (V8 / boxer karakteri)
+        public int[] Bank;                  // atesleme sirasinda hangi egzoz kolu (V motorlarin homurtusu)
     }
 
     public static readonly Dictionary<string, Profile> Profiles = new Dictionary<string, Profile>
     {
-        // TOURA - aile vani: dolgun, sakin dort silindir dizel karakteri
-        { "rookie", new Profile { Cyl = 4, Idle = 780f, Redline = 4600f, Gears = 5, ExhaustHz = 820f, Q = 1.1f, Rough = 0.1f, Noise = 0.42f, Drive = 1.3f, ShiftTime = 0.32f, Gain = 0.95f } },
-        // ELARA - kompakt sedan: duz, temiz dort silindir
-        { "bolt", new Profile { Cyl = 4, Idle = 850f, Redline = 6200f, Gears = 5, ExhaustHz = 1250f, Q = 1.3f, Rough = 0.08f, Noise = 0.22f, Drive = 1.4f, ShiftTime = 0.26f } },
-        // LUMA - sehir hatchback: uc silindir, kendine has titrek ses
-        { "frost", new Profile { Cyl = 3, Idle = 900f, Redline = 6400f, Gears = 5, ExhaustHz = 1450f, Q = 1.5f, Rough = 0.22f, Noise = 0.24f, Drive = 1.5f, ShiftTime = 0.24f, Uneven = new[] { 3, 2, 3 } } },
-        // ZEPHRA - sportif hatch: turbo dort silindir, blow-off ve hafif patlamalar
-        { "desertfox", new Profile { Cyl = 4, Idle = 900f, Redline = 6900f, Gears = 6, ExhaustHz = 1700f, Q = 1.8f, Rough = 0.12f, Noise = 0.2f, Drive = 2.0f, ShiftTime = 0.14f, LimiterHold = 0.12f, Pops = true, Turbo = true } },
-        // QUANTA - elektrikli: motor vinlamasi, vites yok
-        { "redhawk", new Profile { Electric = true, Idle = 0f, Redline = 16000f, Gears = 1, Gain = 0.9f } },
-        // VIRTUA - premium spor sedan: V6 cift turbo, sert ve bogazdan
-        { "midnight", new Profile { Cyl = 6, Idle = 800f, Redline = 7300f, Gears = 8, ExhaustHz = 1900f, Q = 2.0f, Rough = 0.2f, Noise = 0.18f, Drive = 2.3f, ShiftTime = 0.1f, LimiterHold = 0.15f, Pops = true, Turbo = true, Uneven = new[] { 3, 2, 3, 2, 3, 2 } } },
-        // FJORDA - luks SUV: yumusak, ipeksi sira alti
-        { "apex", new Profile { Cyl = 6, Idle = 700f, Redline = 6300f, Gears = 8, ExhaustHz = 1150f, Q = 1.2f, Rough = 0.06f, Noise = 0.16f, Drive = 1.4f, ShiftTime = 0.2f, Gain = 0.9f } },
-        // VANTA - performans coupe: agresif sira alti cift turbo, patlamali
-        { "stormgt", new Profile { Cyl = 6, Idle = 850f, Redline = 7600f, Gears = 7, ExhaustHz = 2300f, Q = 2.2f, Rough = 0.14f, Noise = 0.16f, Drive = 2.6f, ShiftTime = 0.08f, LimiterHold = 0.2f, Pops = true, Turbo = true } },
-        // ZENITH R - pist arabasi: yuksek devirli boxer alti, cigliksi
-        { "phantom", new Profile { Cyl = 6, Idle = 1000f, Redline = 9000f, Gears = 7, ExhaustHz = 3200f, Q = 2.6f, Rough = 0.12f, Noise = 0.14f, Drive = 2.8f, ShiftTime = 0.06f, LimiterHold = 0.22f, Pops = true, Uneven = new[] { 3, 3, 2, 3, 3, 2 } } },
+        // KERVAN - aile vani: dolgun, sakin dort silindirli dizel
+        { "rookie", new Profile { Gain = 0.95f, Cyl = 4, Idle = 780f, Redline = 4600f, Gears = 5, ExhaustHz = 900f, Pipe = 3.4f, Header = 0.8f, Reflect = 0.42f, Rough = 0.09f, Noise = 0.45f, Intake = 0.22f, Clatter = 0.3f, Drive = 1.4f, ShiftTime = 0.32f } },
+        // POYRAZ - kompakt sedan: duz, temiz dort silindir
+        { "bolt", new Profile { Gain = 0.95f, Cyl = 4, Idle = 850f, Redline = 6200f, Gears = 5, ExhaustHz = 1250f, Pipe = 3.1f, Reflect = 0.45f, Rough = 0.08f, Noise = 0.32f, Intake = 0.26f, Drive = 1.4f, ShiftTime = 0.26f } },
+        // PIRE 16V - 90'lar sicak hatchback: atmosferik, emisi duyulan, istekli
+        { "frost", new Profile { Gain = 0.85f, Cyl = 4, Idle = 950f, Redline = 7300f, Gears = 5, ExhaustHz = 1900f, Pipe = 2.5f, Header = 0.55f, Reflect = 0.52f, Rough = 0.15f, Noise = 0.35f, Intake = 0.55f, Clatter = 0.12f, Drive = 1.7f, ShiftTime = 0.18f } },
+        // MELTEM S - roadster: 9000 devir cikan atmosferik dort silindir
+        { "desertfox", new Profile { Gain = 0.75f, Cyl = 4, Idle = 900f, Redline = 9000f, Gears = 6, ExhaustHz = 2700f, Pipe = 2.1f, Header = 0.45f, Reflect = 0.55f, Rough = 0.09f, Noise = 0.3f, Intake = 0.6f, Drive = 1.8f, ShiftTime = 0.11f, LimiterHold = 0.16f } },
+        // AMPER - elektrikli
+        { "redhawk", new Profile { Gain = 1.9f, Electric = true, Idle = 0f, Redline = 16000f, Gears = 1 } },
+        // KARAYEL V6 - spor sedan: cift turbolu V6
+        { "midnight", new Profile { Gain = 0.92f, Cyl = 6, Bank = new[] { 0, 1, 0, 1, 0, 1 }, Idle = 800f, Redline = 7300f, Gears = 8, ExhaustHz = 2100f, Pipe = 2.5f, Header = 0.6f, Reflect = 0.52f, Rough = 0.14f, Noise = 0.32f, Intake = 0.4f, Drive = 1.9f, ShiftTime = 0.1f, LimiterHold = 0.15f, Pops = true, Turbo = true } },
+        // KACKAR - luks SUV: ipeksi sira alti
+        { "apex", new Profile { Gain = 0.88f, Cyl = 6, Idle = 700f, Redline = 6300f, Gears = 8, ExhaustHz = 1150f, Pipe = 3.3f, Header = 0.75f, Reflect = 0.42f, Rough = 0.05f, Noise = 0.26f, Intake = 0.24f, Clatter = 0.05f, Drive = 1.4f, ShiftTime = 0.2f } },
+        // DORU V8 - kas arabasi: capraz krank V8 homurtusu
+        { "stormgt", new Profile { Gain = 0.95f, Cyl = 8, Bank = new[] { 0, 1, 1, 0, 1, 0, 0, 1 }, Idle = 700f, Redline = 6900f, Gears = 6, ExhaustHz = 1800f, Pipe = 2.7f, Header = 0.65f, Reflect = 0.58f, Rough = 0.14f, Noise = 0.34f, Intake = 0.3f, Drive = 2f, ShiftTime = 0.12f, LimiterHold = 0.18f, Pops = true } },
+        // PARS GT - luks kupe: sira alti cift turbo
+        { "prime", new Profile { Gain = 0.8f, Cyl = 6, Idle = 850f, Redline = 7600f, Gears = 7, ExhaustHz = 2600f, Pipe = 2.3f, Header = 0.5f, Reflect = 0.58f, Rough = 0.1f, Noise = 0.3f, Intake = 0.42f, Drive = 2.1f, ShiftTime = 0.08f, LimiterHold = 0.2f, Pops = true, Turbo = true } },
+        // ATMACA RS - pist arabasi: 9000 devirli boxer alti
+        { "phantom", new Profile { Gain = 0.85f, Cyl = 6, Bank = new[] { 0, 1, 0, 1, 0, 1 }, Idle = 1000f, Redline = 9000f, Gears = 7, ExhaustHz = 3400f, Pipe = 1.7f, Header = 0.42f, Reflect = 0.6f, Rough = 0.1f, Noise = 0.32f, Intake = 0.6f, Clatter = 0.12f, Drive = 2.1f, ShiftTime = 0.06f, LimiterHold = 0.22f, Pops = true } },
     };
 
     public static Profile For(string carId) => carId != null && Profiles.TryGetValue(carId, out Profile p) ? p : Profiles["bolt"];
@@ -66,11 +71,7 @@ public sealed class EngineSynth : MonoBehaviour
     private int _rate = 48000;
 
     // ses is parcacigi durumu
-    private double _phase, _cphase;
-    private int _cyl;
-    private float _amp;
-    private float _lp1, _bp1, _lp2, _bp2, _hpIn, _hpOut, _elPhase1, _elPhase2;
-    private uint _seed = 22222;
+    private volatile EngineVoice _voice;
     private float _rpmS, _loadS, _volS;
 
     public static EngineSynth Create(Transform parent, string carId)
@@ -82,6 +83,7 @@ public sealed class EngineSynth : MonoBehaviour
         src.loop = true;
         src.spatialBlend = 0f;
         src.volume = 1f;
+        SoundBank.Route(src, SoundBank.SFX);
         // bos (sessiz) dongu: OnAudioFilterRead uzerine yazar
         int rate = AudioSettings.outputSampleRate > 0 ? AudioSettings.outputSampleRate : 48000;
         src.clip = AudioClip.Create("engine_silence", 1024, 1, rate, false);
@@ -95,6 +97,7 @@ public sealed class EngineSynth : MonoBehaviour
     public void Configure(string carId)
     {
         _p = For(carId);
+        _voice = new EngineVoice(_p, _rate);
         _rpm = _p.Electric ? 0f : _p.Idle;
         _rpmS = _rpm;
     }
@@ -117,85 +120,24 @@ public sealed class EngineSynth : MonoBehaviour
         _popBurst = Mathf.Max(_popBurst, (int)(seconds * _rate));
     }
 
-    private float Rand()
-    {
-        _seed ^= _seed << 13; _seed ^= _seed >> 17; _seed ^= _seed << 5;
-        return (_seed & 0xFFFFFF) / 8388608f - 1f;
-    }
-
     private void OnAudioFilterRead(float[] data, int channels)
     {
-        Profile p = _p;
-        if (p == null) { System.Array.Clear(data, 0, data.Length); return; }
-        int n = data.Length / channels;
-        float sr = _rate;
-        float rpmT = _rpm, loadT = _load, volT = _volume;
-        float cut = _cut;
-        int pops = _popBurst;
-        float k = 1f - Mathf.Exp(-1f / (sr * 0.012f));     // ~12 ms yumusatma (tiklama olmasin)
-        float kv = 1f - Mathf.Exp(-1f / (sr * 0.03f));
-
-        for (int i = 0; i < n; i++)
+        EngineVoice v = _voice;
+        if (v == null) { System.Array.Clear(data, 0, data.Length); return; }
+        float rpmT = _rpm, loadT = _load, volT = _volume, cut = _cut;
+        if (_popBurst > 0) { v.Burble(_popBurst / (float)_rate); _popBurst = 0; }
+        float k = 1f - Mathf.Exp(-1f / (_rate * 0.012f)), kv = 1f - Mathf.Exp(-1f / (_rate * 0.03f));   // tiklama olmasin
+        for (int i = 0; i < data.Length; i += channels)
         {
             _rpmS += (rpmT - _rpmS) * k;
             _loadS += (loadT - _loadS) * k;
             _volS += (volT - _volS) * kv;
-            float y;
-            if (p.Electric)
-            {
-                // elektrik motoru: hiza bagli iki tonlu vinlama + inverter hissi + yol ugultusu
-                float f1 = 90f + _rpmS * 0.11f, f2 = f1 * 2.71f;
-                _elPhase1 += f1 / sr; if (_elPhase1 > 1f) _elPhase1 -= 1f;
-                _elPhase2 += f2 / sr; if (_elPhase2 > 1f) _elPhase2 -= 1f;
-                float whine = Mathf.Sin(_elPhase1 * 6.2831853f) * (0.22f + 0.25f * _loadS) + Mathf.Sin(_elPhase2 * 6.2831853f) * 0.07f * (0.3f + _loadS);
-                float rn = Rand();
-                _lp1 += (rn - _lp1) * 0.05f;
-                y = whine * (0.4f + 0.6f * Mathf.Clamp01(_rpmS / 4000f)) + _lp1 * 0.6f * Mathf.Clamp01(_rpmS / 9000f);
-            }
-            else
-            {
-                float fire = _rpmS / 60f * p.Cyl * 0.5f;
-                _phase += fire / sr;
-                _cphase += _rpmS / 60f / sr * 0.5;
-                if (_cphase > 1.0) _cphase -= 1.0;
-                if (_phase >= 1.0)
-                {
-                    _phase -= 1.0;
-                    _cyl = (_cyl + 1) % p.Cyl;
-                    float w = p.Uneven != null ? p.Uneven[_cyl % p.Uneven.Length] / 2.5f : 1f;
-                    _amp = (1f - cut) * w * (1f + Rand() * p.Rough) * (0.55f + 0.45f * _loadS);
-                }
-                float ph = (float)_phase;
-                float env = Mathf.Exp(-ph * 7f);
-                float pulse = _amp * (env * 1.1f - 0.16f) + _amp * Rand() * env * env * p.Noise * 0.6f;
-                // patlamalar (sportif arabalarda gaz kesince)
-                if (pops > 0)
-                {
-                    pops--;
-                    if (Rand() > 0.9993f) _bp2 += 3.5f * (0.6f + 0.4f * Rand());
-                }
-                // egzoz: devir ve gazla parlayan rezonansli alcak geciren filtre (state-variable)
-                float fc = p.ExhaustHz * 0.7f * (0.55f + 0.5f * _loadS) * (0.7f + 0.5f * Mathf.Clamp01(_rpmS / p.Redline));
-                float f = Mathf.Clamp(2f * Mathf.Sin(Mathf.PI * Mathf.Min(fc, sr * 0.2f) / sr), 0.001f, 0.99f);
-                float q = 1f / Mathf.Min(p.Q, 1.6f);
-                float hp1 = pulse - _lp1 - q * _bp1;
-                _bp1 += f * hp1; _lp1 += f * _bp1;
-                // ikinci kademe: borunun boguk govdesi
-                float f2c = Mathf.Clamp(2f * Mathf.Sin(Mathf.PI * Mathf.Min(fc * 0.45f, sr * 0.2f) / sr), 0.001f, 0.99f);
-                float hp2 = _lp1 - _lp2 - 0.9f * _bp2;
-                _bp2 += f2c * hp2; _lp2 += f2c * _bp2;
-                float crank = Mathf.Sin((float)_cphase * 6.2831853f);          // krank govdesi: "gidiyor" hissi veren bas
-                float raw = _lp1 * 0.6f + _lp2 * 0.7f + _bp1 * 0.08f + crank * 0.22f * (0.5f + 0.5f * _loadS);
-                float d = p.Drive * 0.6f * (0.7f + 0.5f * _loadS);
-                y = (float)System.Math.Tanh(raw * d) * 0.6f;
-            }
-            // dc / cok alcak frekanslari temizle
-            float hp = y - _hpIn + 0.995f * _hpOut;
-            _hpIn = y; _hpOut = hp;
-            float o = hp * _volS * p.Gain;
-            for (int c = 0; c < channels; c++) data[i * channels + c] = o;
+            v.Tick(_rpmS, _loadS, cut, out float l, out float r);
+            l = SoundLab.Soft(l * _volS); r = SoundLab.Soft(r * _volS);
+            if (channels == 1) { data[i] = (l + r) * 0.5f; continue; }
+            data[i] = l; data[i + 1] = r;
+            for (int c = 2; c < channels; c++) data[i + c] = 0f;
         }
-        _popBurst = pops;
     }
 
     // ------------------------------------------------------------------ vites kutusu (DRIVE)

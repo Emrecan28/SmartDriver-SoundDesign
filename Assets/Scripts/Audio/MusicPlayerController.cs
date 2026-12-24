@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 ///  - Menu ve seviye secimi ekranlari: menu muzigi.
 ///  - Tum oyun ekranlari (araba bulmacasi, DRIVE, ucak / gemi bulmacalari, ucus, deniz, kariyer modlari): oyun muzigi.
 ///    Ucak ve gemi oyunlarinda menu muzigi artik calmaz.
-///  - Menu ekranlarinin hepsi ayni seviye (iki parca da -11 LUFS olculdu). Oyun sirasinda muzik arka planda,
+///  - Menu ekranlarinin hepsi ayni seviye (iki parca da -14 seviyesinde: Tools/Music/muzik.py). Oyun sirasinda muzik arka planda,
 ///    motor ve oyun seslerini bastirmayacak kadar kisik calar.
 ///  - Ekran degisince yumusak gecis; menuye donunce menu muzigi kaldigi yerden devam eder.
 ///  - Ekran degisince bir onceki ekrandan kalan uzun sesler (kazanma, kaybetme, kutlama vb.) susturulur.
@@ -20,9 +20,9 @@ public sealed class MusicPlayerController : MonoBehaviour
     private const string GameplayTrack = "Driver/Audio/drive_music";
 
     /// <summary>Menu / seviye secimi muzik seviyesi.</summary>
-    public const float Volume = 0.25f;
+    public const float Volume = 0.3f;
     /// <summary>Oyun sirasinda muzik seviyesi (motor ve efektlerin altinda kalir).</summary>
-    public const float GameplayVolume = 0.04f;   // game-audio final: our music is audible under the SFX
+    public const float GameplayVolume = 0.13f;
     private const float FadeTime = 0.6f;
 
     // sahnede kayitli eski alanlar (sahne dosyasi bozulmasin diye duruyor; artik kullanilmiyor)
@@ -52,7 +52,7 @@ public sealed class MusicPlayerController : MonoBehaviour
         DontDestroyOnLoad(gameObject);
 
         _menu = GetComponent<AudioSource>();
-        AudioClip ours = SoundBank.Get("mus_drive_loop_01");   // game-audio final: our own music in the menu too
+        AudioClip ours = SoundBank.Get("mus_menu_loop_01");
         if (ours != null) _menu.clip = ours;
         _menu.loop = true;
         _menu.playOnAwake = false;
@@ -110,6 +110,28 @@ public sealed class MusicPlayerController : MonoBehaviour
     private void Update()
     {
         Tick(Time.unscaledDeltaTime / FadeTime);
+        _listenT -= Time.unscaledDeltaTime;
+        if (_listenT <= 0f) { _listenT = 0.2f; KeepListener(); }
+    }
+
+    // Ekranlar arasi geciste (eski sahne kapanip yenisi kamera / dinleyici kurana kadar) sahnede ses dinleyicisi
+    // kalmayinca muzik bir an kesilip geri geliyordu. Dinleyici yoksa bu kalici nesnedeki yedek dinleyici devreye girer.
+    private AudioListener _fallback;
+    private float _listenT;
+
+    private void KeepListener()
+    {
+        int others = 0;
+        AudioListener[] all = FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
+        for (int i = 0; i < all.Length; i++)
+            if (all[i] != null && all[i] != _fallback && all[i].isActiveAndEnabled) others++;
+        bool need = others == 0;
+        if (_fallback == null)
+        {
+            if (!need) return;
+            _fallback = gameObject.AddComponent<AudioListener>();
+        }
+        if (_fallback.enabled != need) _fallback.enabled = need;
     }
 
     private void Tick(float step)
